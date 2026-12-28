@@ -1,0 +1,1719 @@
+<!DOCTYPE html>
+<!--
+  DDDメーカー v1.3.0
+  Copyright (c) 2026 たもんIT研究所
+  本ツールの再配布・販売を禁止します。商用利用には正式版ライセンス（有料版の購入）が必要です。無保証です。
+-->
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect x=%272%27 y=%273%27 width=%2712%27 height=%279%27 rx=%272%27 fill=%27%23E1ECF8%27 stroke=%27%235F6B76%27 stroke-width=%271.5%27/%3E%3Crect x=%2718%27 y=%2720%27 width=%2712%27 height=%279%27 rx=%272%27 fill=%27%23FBE3DF%27 stroke=%27%235F6B76%27 stroke-width=%271.5%27/%3E%3Cpath d=%27M10 12L22 20%27 stroke=%27%235F6B76%27 stroke-width=%271.5%27/%3E%3C/svg%3E">
+<title>DDDモデリング maker</title>
+<meta name="description" content="要件と用語集から、DDDモデリングの各工程のプロンプトを作り、AIチャットの結果をチェックして次の工程へつなぐ">
+<style>
+:root { --bg:#F7F5F0; --card:#fff; --text:#26313B; --sub:#6B7680; --line:#DDD6CB; --accent:#2F6F8F; --accent-t:#fff; --err:#B3261E; --warn:#8A5A00; --ok:#2E7D4F; }
+*, *::before, *::after { box-sizing: border-box; }
+html, body { margin: 0; }
+body { background: var(--bg); color: var(--text); font-family: "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Meiryo", system-ui, sans-serif; line-height: 1.6; -webkit-text-size-adjust: 100%; }
+header { background: var(--accent); color: var(--accent-t); padding: max(10px, env(safe-area-inset-top)) 16px 0; }
+header h1 { font-size: 20px; margin: 0; }
+header .lead { font-size: 12px; opacity: .9; margin: 2px 0 8px; }
+nav { display: flex; gap: 4px; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+nav button { flex: 0 0 auto; font: inherit; font-size: 14px; border: 0; border-radius: 8px 8px 0 0; padding: 8px 12px; background: rgba(255,255,255,.18); color: #fff; cursor: pointer; }
+nav button[aria-current="true"] { background: var(--bg); color: var(--text); font-weight: bold; }
+nav button:disabled { opacity: .45; cursor: default; }
+nav .done::after { content: " ✓"; }
+main { max-width: 960px; margin: 0 auto; padding: 16px 16px max(32px, env(safe-area-inset-bottom)); }
+section[hidden] { display: none; }
+h2 { font-size: 19px; margin: 4px 0 8px; }
+h3 { font-size: 16px; margin: 18px 0 6px; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 14px; margin: 12px 0; }
+label { display: block; font-weight: bold; margin: 10px 0 4px; }
+label small, .hint { font-weight: normal; color: var(--sub); font-size: 13px; }
+input[type=text], textarea { width: 100%; font: inherit; font-size: 15px; border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; background: #fff; color: var(--text); }
+textarea { min-height: 140px; resize: vertical; }
+.drop { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; border: 1.5px dashed var(--line); border-radius: 8px; padding: 10px 12px; background: #fff; }
+.drop.over { border-color: #2F6F8F; background: #EEF5F9; }
+.drop .fname { font-size: 14px; color: var(--sub); word-break: break-all; }
+.drop .fname.set { color: var(--text); }
+.loaded .fname { font-size: 14px; color: var(--sub); word-break: break-all; }
+.loaded .fname.set { color: var(--text); }
+.tpl button.btn.sub[aria-pressed="true"] { background: var(--accent); color: var(--accent-t); }
+.upnote { margin: 0; background: #F3F1EC; border-radius: 8px; padding: 8px 12px; }
+fieldset.opts { border: 1px solid var(--line); border-radius: 8px; padding: 6px 12px 8px; margin: 10px 0; }
+fieldset.opts legend { font-size: 14px; font-weight: bold; padding: 0 4px; }
+label.opt { display: flex; gap: 8px; align-items: flex-start; font-weight: normal; font-size: 14px; margin: 4px 0; }
+label.opt input { margin-top: 4px; flex: none; }
+details.peek { margin-top: 6px; } details.peek pre.code { max-height: 260px; overflow: auto; white-space: pre-wrap; word-break: break-all; }
+textarea.prompt { min-height: 220px; font-size: 13px; background: #FAFAF7; }
+textarea.paste { min-height: 180px; font-size: 13px; font-family: ui-monospace, Consolas, monospace; }
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 8px 0; }
+button.btn { font: inherit; font-size: 15px; font-weight: bold; border: 0; border-radius: 999px; padding: 10px 18px; background: var(--accent); color: var(--accent-t); cursor: pointer; }
+button.btn.sub { background: transparent; color: var(--accent); border: 2px solid var(--accent); padding: 8px 16px; }
+button.btn.small { font-size: 13px; padding: 6px 12px; }
+button.btn:disabled { opacity: .45; cursor: default; }
+.msg { font-size: 14px; margin: 6px 0; min-height: 1em; }
+.ask { background: #FFF4DC; border-radius: 8px; padding: 10px 12px; margin: 8px 0; }
+.ask p { margin: 0 0 8px; }
+.msg.ok { color: var(--ok); } .msg.err { color: var(--err); } .msg.warn { color: var(--warn); }
+ul.issues { margin: 6px 0; padding-left: 0; list-style: none; }
+ul.issues li { padding: 6px 10px; border-radius: 8px; margin: 4px 0; font-size: 14px; }
+ul.issues li.error { background: #FDECEA; color: var(--err); }
+ul.issues li.warn { background: #FFF4DC; color: var(--warn); }
+ul.issues li.info { background: #EAF4EE; color: var(--ok); }
+ul.issues li::before { font-weight: bold; margin-right: 6px; }
+ul.issues li.error::before { content: "✖ 問題"; } ul.issues li.warn::before { content: "？ 確認"; } ul.issues li.info::before { content: "✓ 問題なし"; }
+ul.issues li .ackrow { margin-top: 6px; }
+ul.issues li .ackrow button { font-size: 13px; padding: 4px 10px; }
+details.howto { font-size: 14px; margin: 8px 0; }
+details.howto ul { margin: 4px 0 8px; padding-left: 20px; }
+.io { font-size: 13px; color: var(--sub); background: #F4F1EA; border-radius: 8px; padding: 8px 10px; }
+h4.bstep { margin: 16px 0 4px; font-size: 15px; border-left: 4px solid var(--accent); padding-left: 8px; }
+.stale { background: #FFF4DC; color: var(--warn); border-radius: 8px; padding: 8px 10px; font-size: 14px; }
+table { border-collapse: collapse; width: 100%; font-size: 13px; margin: 6px 0; }
+th, td { border: 1px solid var(--line); padding: 5px 7px; text-align: left; vertical-align: top; word-break: break-word; }
+th { background: #F4F1EA; white-space: nowrap; }
+.tablewrap { overflow-x: auto; }
+pre.code { background: #F4F1EA; border-radius: 8px; padding: 10px; font-size: 12px; overflow-x: auto; white-space: pre; margin: 6px 0; }
+.ignore { display: flex; gap: 8px; align-items: flex-start; font-size: 14px; margin: 8px 0; }
+.ignore input { margin-top: 5px; }
+footer { font-size: 12px; color: var(--sub); text-align: center; padding: 16px; }
+footer .appver { font-weight: 600; color: var(--text); }
+@media (max-width: 560px) { main { padding: 12px 10px 32px; } .card { padding: 12px 10px; } button.btn { width: 100%; } .row button.btn.small { width: auto; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>DDDモデリング maker</h1>
+  <p class="lead">要件と用語集から工程ごとのプロンプトを作り、AIチャットの結果をチェックして次の工程へつなぎます</p>
+  <nav id="nav" aria-label="工程"></nav>
+</header>
+<main>
+  <!-- 入力画面 -->
+  <section id="v-input">
+    <h2>入力</h2>
+    <div class="card">
+      <p class="hint" style="margin-top:0">使い方：① 題材を選ぶ（テンプレート、または正式版では自分の要件と用語集のファイル） → ② 工程ごとにプロンプトをコピーして、無料のAIチャット（ChatGPT・Claude・Gemini など）に貼る → ③ 返ってきた結果をこのページに貼り戻す → ④ チェックが通ったら次の工程へ。一括モードなら、②③は工程1〜3をまとめて1回で済みます。AIへの送信はこのページからは行いません。</p>
+      <label>テンプレートから選ぶ <small>（要件と業務用語集の組。選ぶとそのまま工程を始められます）</small></label>
+      <div class="row tpl" id="tpl-box"></div>
+      <div id="m-tpl" class="msg"></div>
+      <div id="ask-tpl" class="ask" hidden></div>
+      <label>自分の要件と用語集を使う</label>
+      <div id="up-box"><p class="hint upnote">確認しています…</p></div>
+      <label>要件</label>
+      <div class="loaded"><span class="fname" id="n-req">まだ選んでいません</span></div>
+      <details class="peek" id="p-req" hidden><summary>読み込んだ要件を見る</summary><pre class="code" id="t-req"></pre></details>
+      <div id="m-req" class="msg"></div>
+      <label>業務用語集</label>
+      <div class="loaded"><span class="fname" id="n-gl">まだ選んでいません</span></div>
+      <details class="peek" id="p-gl" hidden><summary>読み込んだ用語集を見る</summary><pre class="code" id="t-gl"></pre></details>
+      <div id="gl-check" class="msg"></div>
+      <label for="f-title">題材名 <small>（要件から自動で付けます。自由に直せます）</small></label>
+      <input type="text" id="f-title" placeholder="題材を選ぶと自動で入ります">
+      <fieldset class="opts" id="mode-box">
+        <legend>進め方</legend>
+        <label class="opt" for="mode-split"><input type="radio" name="mode" id="mode-split" value="split"><span><b>分割モード</b>：工程1〜3を1つずつAIチャットとやり取りする（工程ごとに確かめながら進める）</span></label>
+        <label class="opt" for="mode-batch"><input type="radio" name="mode" id="mode-batch" value="batch"><span><b>一括モード</b>：プロンプト1つで工程1〜3をまとめて頼み、貼り戻しも1回にする（やり取りを少なくする）</span></label>
+      </fieldset>
+      <div id="m-mode" class="msg"></div>
+      <div class="row"><button class="btn" id="b-start" type="button">工程1へ進む</button></div>
+      <div id="m-input" class="msg"></div>
+    </div>
+    <div class="card">
+      <h3 style="margin-top:0">保存</h3>
+      <p class="hint">入力と各工程の内容は、このブラウザに自動で保存されます（次に開いたときは続きから）。ほかの端末へ移すときや控えを取るときは、ファイルに書き出してください。</p>
+      <div class="row">
+        <button class="btn sub small" id="b-export" type="button">ファイルに書き出す</button>
+        <button class="btn sub small" id="b-import" type="button">ファイルから読み込む</button>
+        <button class="btn sub small" id="b-reset" type="button">最初からやり直す</button>
+        <input type="file" id="f-import" accept=".json,application/json" hidden>
+      </div>
+      <div id="ask-save" class="ask" hidden></div>
+      <div id="m-save" class="msg"></div>
+    </div>
+  </section>
+
+  <!-- 工程画面（中身はスクリプトで作る） -->
+  <section id="v-step" hidden></section>
+
+  <!-- 結果画面 -->
+  <section id="v-result" hidden></section>
+</main>
+<footer>入力した内容は、このブラウザ（localStorage）にだけ保存されます。貼り戻した内容は表示とチェックだけに使い、実行はしません。<br><span class="appver">DDDメーカー v1.3.0</span><br>Copyright (c) 2026 たもんIT研究所<br>本ツールの再配布・販売を禁止します。商用利用には正式版ライセンス（有料版の購入）が必要です。無保証です。</footer>
+
+<script>
+"use strict";
+// ===================== 共通 =====================
+const $ = (id) => document.getElementById(id);
+// 要素を作る（文字は必ず textContent で入れる。innerHTML は使わない）
+function el(tag, props, children) {
+  const e = document.createElement(tag);
+  if (props) for (const k in props) {
+    if (k === "text") e.textContent = props[k];
+    else if (k === "class") e.className = props[k];
+    else if (k.startsWith("on")) e.addEventListener(k.slice(2), props[k]);
+    else if (props[k] === true) e.setAttribute(k, "");
+    else if (props[k] !== false && props[k] != null) e.setAttribute(k, props[k]);
+  }
+  for (const c of [].concat(children || [])) if (c != null) e.appendChild(typeof c === "string" ? document.createTextNode(c) : c);
+  return e;
+}
+const str = (v) => (v == null ? "" : String(v)).trim();
+const norm = (s) => str(s).normalize("NFKC").replace(/[\s　・･]/g, "").toLowerCase();
+const arr = (v) => (Array.isArray(v) ? v : []);
+function hash(s) { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(36); }
+
+const STEPS = [
+  { id: "s1", nav: "工程1 要件整理", title: "工程1　要件整理" },
+  { id: "s15", nav: "工程1.5 概念抽出", title: "工程1.5　概念抽出" },
+  { id: "s2", nav: "工程2 ドメインモデル", title: "工程2　ドメインモデル" },
+  { id: "s3", nav: "工程3 設計（DDD）", title: "工程3　設計（DDD）" },
+];
+const STORE = "ddd-maker-v1";
+const APP_VERSION = (document.querySelector("footer .appver") || {}).textContent || "DDDメーカー"; // 版はフッターの表示から取る（版を書く場所を2か所に保つ）
+
+// ===================== 状態と保存 =====================
+function emptyStep() { return { paste: "", data: null, accepted: false, ignored: false, sig: "" }; }
+function emptyBatch() { return { paste: "", accepted: false, ignored: false, sig: "" }; }
+function emptyState() { return { title: "", titleAuto: true, req: "", reqName: "", gl: "", glName: "", mode: "split", basis: "", batch: emptyBatch(), view: "input", acks: {}, steps: { s1: emptyStep(), s15: emptyStep(), s2: emptyStep(), s3: emptyStep() } }; }
+let S = emptyState();
+
+// 読み込んだもの（保存分・ファイル）を、決まった形の値だけ取り出して状態にする（関数やタグは取り込まない）
+function sanitize(o) {
+  const s = emptyState();
+  if (!o || typeof o !== "object") return s;
+  s.title = typeof o.title === "string" ? o.title : "";
+  s.req = typeof o.req === "string" ? o.req : "";
+  s.gl = typeof o.gl === "string" ? o.gl : "";
+  s.reqName = typeof o.reqName === "string" ? o.reqName : "";
+  s.glName = typeof o.glName === "string" ? o.glName : "";
+  s.titleAuto = typeof o.titleAuto === "boolean" ? o.titleAuto : !s.title;
+  s.mode = o.mode === "batch" ? "batch" : "split";
+  s.basis = typeof o.basis === "string" ? o.basis : "";
+  if (o.batch && typeof o.batch === "object") s.batch = { paste: typeof o.batch.paste === "string" ? o.batch.paste : "", accepted: o.batch.accepted === true, ignored: o.batch.ignored === true, sig: typeof o.batch.sig === "string" ? o.batch.sig : "" };
+  s.view = ["input", "batch", "s1", "s15", "s2", "s3", "result"].includes(o.view) ? o.view : "input";
+  // 確認済みにしたもの（「別の概念として扱う」など）。決まった形の文字だけ取り込む
+  if (o.acks && typeof o.acks === "object") for (const k of Object.keys(o.acks).slice(0, 500)) { const a = o.acks[k]; if (typeof k === "string" && a && typeof a === "object" && typeof a.label === "string") s.acks[k] = { label: a.label.slice(0, 40), what: typeof a.what === "string" ? a.what.slice(0, 300) : "", step: typeof a.step === "string" ? a.step.slice(0, 20) : "", at: typeof a.at === "string" ? a.at.slice(0, 30) : "" }; }
+  for (const st of STEPS) {
+    const x = o.steps && o.steps[st.id];
+    if (!x || typeof x !== "object") continue;
+    s.steps[st.id] = {
+      paste: typeof x.paste === "string" ? x.paste : "",
+      data: null, // 貼り戻しの文字から読み直す（保存されたデータは信用しない）
+      accepted: x.accepted === true, ignored: x.ignored === true,
+      sig: typeof x.sig === "string" ? x.sig : "",
+    };
+    if (s.steps[st.id].paste) {
+      const r = parseJson(s.steps[st.id].paste);
+      if (r.obj) s.steps[st.id].data = r.obj; else s.steps[st.id].accepted = false;
+    }
+  }
+  return s;
+}
+function save() {
+  try {
+    const o = { title: S.title, titleAuto: S.titleAuto, req: S.req, reqName: S.reqName, gl: S.gl, glName: S.glName, mode: S.mode, basis: S.basis, batch: S.batch, view: S.view, acks: S.acks, steps: {} };
+    for (const st of STEPS) { const x = S.steps[st.id]; o.steps[st.id] = { paste: x.paste, accepted: x.accepted, ignored: x.ignored, sig: x.sig }; }
+    localStorage.setItem(STORE, JSON.stringify(o));
+  } catch (e) { /* 保存できない環境でも止めない */ }
+}
+// 各工程の結果が、どの入力（要件・用語集・題材名）から作られたかの印
+function inputKey() { return hash(S.req + "" + S.gl + "" + S.title.trim()); }
+function hasResults() { return !!(S.batch.paste.trim() || S.batch.accepted || STEPS.some((s) => S.steps[s.id].paste.trim() || S.steps[s.id].accepted)); }
+// 入力の中身が変わっていたら、各工程の貼り戻し結果と✓を消す（同じ中身の読み直しなら消さない）。消したら true
+function syncInputs() {
+  const k = inputKey(), was = S.basis; S.basis = k;
+  if (!was || was === k || !hasResults()) return false;
+  for (const st of STEPS) S.steps[st.id] = emptyStep();
+  S.batch = emptyBatch(); save();
+  return true;
+}
+const CLEARED_MSG = "入力（要件・用語集・題材名）が変わったので、各工程の貼り戻し結果と✓を消しました。工程1から進めてください。";
+function load() { try { S = sanitize(JSON.parse(localStorage.getItem(STORE) || "null")); } catch (e) { S = emptyState(); } }
+
+// ===================== 用語集の読み取り =====================
+// 1行1語。「用語：定義」「用語:定義」「用語,定義」「用語<TAB>定義」「- 用語 … 定義」「| 用語 | 定義 |」
+function parseGlossary(text) {
+  const out = [];
+  const all = String(text || "").split(/\r?\n/).map((l) => l.trim());
+  // 箇条書きや表の行があるときは、その行だけを用語として読む（見出しや前書きの文を用語にしない）
+  const listed = all.some((l) => /^([-*・●]\s|\|)/.test(l));
+  for (let line of all) {
+    if (!line || line.startsWith("#")) continue;
+    if (listed && !/^([-*・●]\s|\|)/.test(line)) continue;
+    let term = "", def = "";
+    if (line.startsWith("|")) {
+      const cells = line.split("|").slice(1, -1).map((c) => c.trim());
+      if (!cells.length || cells.every((c) => /^:?-{2,}:?$/.test(c) || !c)) continue;
+      if (/^(用語|語|term)$/i.test(cells[0])) continue; // 見出し行
+      term = cells[0]; def = cells.slice(1).join(" ").trim();
+    } else {
+      line = line.replace(/^[-*・●]\s*/, "");
+      const m = line.match(/^(.+?)\s*(?:：|:|\t|,|、|…|\s-\s|＝|=)\s*(.*)$/);
+      if (m) { term = m[1].trim(); def = m[2].trim(); } else { term = line; def = ""; }
+    }
+    term = term.replace(/^[「『【]|[」』】]$/g, "").trim();
+    // 「NOC（ノンオペレーションチャージ）」のようなカッコ書きは、カッコの外と中の両方を同じ用語の呼び名にする
+    const aliases = [term];
+    const pm = term.match(/^(.+?)[（(]([^）)]+)[）)]$/);
+    if (pm) aliases.push(pm[1].trim(), pm[2].trim());
+    if (term) out.push({ term, def, aliases });
+  }
+  return out;
+}
+// 用語集を、呼び名（カッコの外・中も含む）から引けるようにする
+function glossaryMap() { const m = new Map(); for (const g of parseGlossary(S.gl)) for (const a of g.aliases) m.set(norm(a), g); return m; }
+function glossaryText() { return S.gl.trim(); }
+
+// ===================== 貼り戻しの読み取り =====================
+// コードブロックの囲みや前置きを外して、最初の { から最後の } までを JSON として読む（実行はしない）
+// 区分（role）とドメインの区別（nature）の古い呼び名を新しい呼び名に読み替える（以前の保存データ・書き出したJSON・一括の結果も読めるように）
+function upgradeRoles(obj) {
+  const OLD = { "マスタ": "リソース", "静的分類": "リソース", "静的なエンティティ": "リソース", "ステートフルなエンティティ": "取引・変動するもの", "ステートレスな処理": "ドメインサービス", "ドメインサービス（ステートレスな処理）": "ドメインサービス" };
+  const fix = (o) => { for (const e of Array.isArray(o && o.entities) ? o.entities : []) if (e && typeof e.role === "string" && OLD[e.role.trim()]) e.role = OLD[e.role.trim()]; };
+  const NAT = { "マスタドメイン": "リソースドメイン", "静的": "リソースドメイン", "静的なドメイン": "リソースドメイン", "ステートフル": "取引ドメイン", "ステートフルなドメイン": "取引ドメイン" };
+  const fixCtx = (o) => { for (const c of Array.isArray(o && o.contexts) ? o.contexts : []) if (c && typeof c.nature === "string" && NAT[c.nature.trim()]) c.nature = NAT[c.nature.trim()]; };
+  fix(obj); fix(obj && obj.s3); fixCtx(obj); fixCtx(obj && obj.s3);
+}
+function parseJson(text) {
+  const t = String(text || "").trim();
+  if (!t) return { obj: null, error: "貼り戻し欄が空です。" };
+  let body = t, notes = [];
+  const fence = t.match(/```(?:json|JSON)?\s*([\s\S]*?)```/);
+  if (fence) { body = fence[1].trim(); }
+  const a = body.indexOf("{"), b = body.lastIndexOf("}");
+  if (a < 0 || b < a) return { obj: null, error: "JSON（{ … }）が見つかりません。AIチャットに「JSONだけを出して」と頼み直してください。" };
+  const before = body.slice(0, a).trim(), after = body.slice(b + 1).trim();
+  if ((!fence && (before || after)) || (fence && (t.slice(0, t.indexOf("```")).trim() || t.slice(t.lastIndexOf("```") + 3).trim()))) notes.push("前置き・後書きがありました（JSONの部分だけを読みました）。");
+  try {
+    const obj = JSON.parse(body.slice(a, b + 1));
+    if (!obj || typeof obj !== "object" || Array.isArray(obj)) return { obj: null, error: "JSON の一番外側が { } ではありません。" };
+    upgradeRoles(obj);
+    return { obj, notes };
+  } catch (e) {
+    return { obj: null, error: "JSON の文法が正しくありません（" + e.message + "）。直し依頼のプロンプトを使ってください。" };
+  }
+}
+
+// ===================== 工程ごとの入力 =====================
+function step1Items() { return arr(S.steps.s1.data && S.steps.s1.data.items); }
+function step15Concepts() { return arr(S.steps.s15.data && S.steps.s15.data.concepts); }
+function step2Classes() { return arr(S.steps.s2.data && S.steps.s2.data.classes); }
+
+// 工程の入力を作り、空の定義・説明がないかを確かめる。{ ok, problems, input(プロンプトに入れる文字), sig }
+function stepInput(id) {
+  const p = [];
+  if (id === "s1") {
+    if (!S.req.trim()) p.push("要件が空です。入力画面で要件のファイルを選んでください。");
+    const gl = parseGlossary(S.gl);
+    if (!gl.length) p.push("用語集が空です。入力画面で用語集のファイルを選んでください。");
+    const empty = gl.filter((g) => !g.def).map((g) => g.term);
+    if (empty.length) p.push("用語集に定義が空の用語があります：" + empty.join("、"));
+    const input = "# 要件\n<<<\n" + S.req.trim() + "\n>>>\n\n# 業務用語集\n<<<\n" + glossaryText() + "\n>>>";
+    return { ok: !p.length, problems: p, input, sig: hash(input) };
+  }
+  if (id === "s15") {
+    if (!S.steps.s1.accepted) p.push("工程1がまだ終わっていません。");
+    const items = step1Items();
+    const noName = items.filter((it) => !str(it.name)).length;
+    if (S.steps.s1.accepted && !items.length) p.push("工程1の結果に項目がありません。");
+    if (noName) p.push("工程1の結果に、項目名が空の項目が " + noName + " 件あります。");
+    const lines = items.filter((it) => str(it.name)).map((it) => {
+      const oi = arr(it.open_issues).map(str).filter(Boolean);
+      return "- " + str(it.name) + (oi.length ? "\n  未決事項：" + oi.join("／") : "\n  未決事項：なし");
+    });
+    const input = "# 要件の項目名と未決事項\n<<<\n" + lines.join("\n") + "\n>>>";
+    return { ok: !p.length, problems: p, input, sig: hash(input) };
+  }
+  if (id === "s2") {
+    if (!S.steps.s15.accepted) p.push("工程1.5がまだ終わっていません。");
+    const cs = step15Concepts();
+    const empty = cs.filter((c) => str(c.name) && !str(c.description)).map((c) => str(c.name));
+    if (empty.length) p.push("工程1.5の結果に、説明が空の概念があります：" + empty.join("、") + "（工程1.5で直してください）");
+    if (!glossaryText()) p.push("用語集が空です。");
+    // 工程1.5の出力の全文（名前・説明・持つデータ・条件・注記）を渡す
+    const lines = cs.filter((c) => str(c.name)).map((c) => {
+      const d = arr(c.data).map(str).filter(Boolean), k = arr(c.conditions).map(str).filter(Boolean);
+      return "- " + str(c.name) + "：" + str(c.description) + (d.length ? "\n  持つデータ：" + d.join("、") : "") + (k.length ? "\n  条件：" + k.join("／") : "");
+    });
+    const note = str(S.steps.s15.data && S.steps.s15.data.note);
+    const input = "# 概念の一覧（工程1.5の抽出結果）\n<<<\n" + lines.join("\n") + (note ? "\n注記：" + note : "") + "\n>>>\n\n# 業務用語集\n<<<\n" + glossaryText() + "\n>>>";
+    return { ok: !p.length, problems: p, input, sig: hash(input) };
+  }
+  if (id === "s3") {
+    if (!S.steps.s2.accepted) p.push("工程2がまだ終わっていません。");
+    if (!S.req.trim()) p.push("要件が空です。");
+    if (!glossaryText()) p.push("用語集が空です。");
+    // 工程2の全文。無料のAIチャットに貼りやすいよう、字下げせずにクラス1つを1行で書く
+    const m = S.steps.s2.data ? compactJson(S.steps.s2.data) : "";
+    const input = "# ドメインモデル（工程2の結果）\n<<<\n" + m + "\n>>>\n\n# 要件\n<<<\n" + S.req.trim() + "\n>>>\n\n# 業務用語集\n<<<\n" + glossaryText() + "\n>>>";
+    return { ok: !p.length, problems: p, input, sig: hash(input) };
+  }
+}
+
+// ===================== プロンプト =====================
+const COMMON_TAIL = "- 前置き・説明・まとめは書かない。下の「出力形式」の JSON だけを出す（JSON の外に文字を書かない）。\n- JSON の文法を守る（キーと文字列は \"\" で囲む。最後の要素の後ろに , を付けない）。";
+const GL_RULE = "- 用語集にある用語は、用語集の定義と意味を変えずに、その表記のまま使う。言い換えたり、別の意味で使ったりしない。";
+// 工程2・3で使う定義（手順書の定義をそのまま使う）
+const DEF_BLOCK = [
+  "- 【定義】トランザクション：取引で変わるもの。",
+  "- 【定義】マスタ：変わらないもの（改訂で変わる）。",
+  "- 【定義】ドメインの外：エンティティ（マスタ）を跨がるもの。取引はドメインの外。",
+  "- 【定義】1ドメインに対する処理は、ドメイン内に閉じ込めること。これが超重要。"];
+const NO_DEF_RE = /出典に定義なし|定義なし/;
+const PROMPT = {
+  s1: {
+    io: "渡すもの：要件の全文、用語集の全文　／　返してもらうもの：要件を項目に分けた一覧（項目名・内容・未決事項）",
+    head: "あなたは業務分析の担当者です。次の「要件」を、項目に分けて整理してください。",
+    rules: [GL_RULE,
+      "- 要件に書かれていることを、漏れなく項目に分ける。要件に書かれていないことを足さない。",
+      "- 各項目の内容（content）は空にしない。",
+      "- 決まっていないこと・あいまいなこと・確認が必要なことは、その項目の未決事項（open_issues）に書く。なければ空の配列 [] にする。",
+      "- 要件と用語集で意味が違うときは要件に従い、その違いを該当する項目の未決事項に1行で書く。",
+      "- 要件の原文の語と、用語集の語の対応表（term_map）を出す。原文の語（original）と、対応する用語集の語（glossary）を書く。"],
+    format: '{\n  "items": [\n    { "name": "項目名", "content": "その項目の内容", "open_issues": ["未決事項"] }\n  ],\n  "term_map": [ { "original": "要件の原文の語", "glossary": "用語集の語" } ]\n}',
+  },
+  s15: {
+    io: "渡すもの：工程1の項目名と未決事項だけ（工程1の全文は渡さない）　／　返してもらうもの：概念の一覧（概念名・説明）",
+    head: "あなたはドメインモデリングの担当者です。次の「要件の項目名と未決事項」から、業務の概念（ものごと・役割・出来事）を抜き出してください。",
+    rules: [
+      "- 項目名や未決事項に出てくる業務用語は、言い換えずにその表記のまま概念名に使う。意味を変えない。",
+      "- 予約・注文・取消・支払いのような業務上の出来事（取引）も、概念として抜き出す。",
+      "- 概念ごとに、名前（name）と説明（description）を書く。説明は空にしない（1〜2文で、その概念が何かを書く）。",
+      "- 概念ごとに、持つデータ（data）と条件（conditions）も書く。項目名と未決事項から読み取れないものは空の配列 [] にし、作り足さない。",
+      "- 予約・注文などのコト側に当たる出来事が項目名と未決事項に無いときは、無理に埋めず、その旨を note に1行で書く。",
+      "- 同じ概念を2回書かない。"],
+    format: '{\n  "concepts": [\n    { "name": "概念名", "description": "その概念の説明（空にしない）", "data": ["持つデータ"], "conditions": ["条件"] }\n  ],\n  "note": ""\n}',
+  },
+  s2: {
+    io: "渡すもの：工程1.5の概念の一覧＋用語集だけ（要件は渡さない）　／　返してもらうもの：クラスと関係の一覧（クラス名・属性・関係・相手クラス・多重度）",
+    head: "あなたはドメインモデリングの担当者です。次の「概念の一覧」と「業務用語集」をもとに、ドメインモデル（クラスと関係）を作ってください。",
+    rules: [GL_RULE].concat(DEF_BLOCK, [
+      "- 先にマスタとトランザクションを分ける。各クラスの side に、マスタなら「モノ」、トランザクション（取引・出来事）なら「コト」と書く。",
+      "- 各クラスに、説明（description。30字まで）を書く。用語は、どのマスタに属するかで定義する。",
+      "- 同じ語を違う意味で使わない（同音異義語は禁止）。概念名は用語集の語にそろえる。",
+      "- 種類の上下（汎化）の見分け方：「A は B の一種」なら種類の上下、「A は B の一部」なら集約またはコンポジション。",
+      "- 種類の上下のうち、下位ごとに持つデータや決まりが違うもの（下位の名前を主語にした決まりがあるもの。例：「自由席は座席を割り当てない」「返品は返金し、交換は新しい品を送る」）は、上位と下位を別々のクラスにして、関係（kind：継承）で書く。用語集の階層図にある概念は階層図のとおりにする。階層図がなくても、概念の一覧（説明・持つデータ・条件）や用語集から下位ごとの違いが読み取れれば、継承で書く。",
+      "- 金額や名前しか違わない種類（例：車両クラスごとに料金が違うだけ）は、下位クラスにせず、上位クラスの区分の値（属性。例：車両クラス区分）として書く。",
+      "- 下位ごとにデータや決まりが違う種類を、区分の属性（例：座席種別）にまとめて潰さない。",
+      "- 継承の関係は下位クラスの relations に書き、target に上位クラス名を書く（多重度は 1 と 1）。",
+      "- 下位クラスには、その下位だけの属性・関係・決まりのどれかを必ず書く。属性にも関係にも違いがないときは、その下位だけの決まりを note に「決まり：〜」と書く（例：自由席特急料金の note に「決まり：座席の使用を条件としない」）。",
+      "- 区分の値にした種類は、区分の属性の型に値を並べて書く（例：属性 券種区分、型「区分（急行券／特別車両券）」）。下位クラスにした種類と区別がつくようにする。",
+      "- 料金や割引の対象になるもの（例：学割の対象の学校）が、その規則とは別に指定・管理されるものなら、規則のクラスの属性に埋めず、別のクラス（例：指定学校）にする。人数のように値だけで足りるものは属性でよい。",
+      "- 値オブジェクトに当たるもの（金額・キロ数・期間・人数のように、値の組み合わせだけで意味を持ち、「それ、どれ？」と指せないもの）は、クラスにしない。それを使うクラスの属性にし、型にその名前を書く（例：旅客運賃の属性「営業キロ」、型「キロ数」）。元の概念を属性にしたときは、そのクラスの note に「〇〇は値オブジェクトとして属性にした」と書く。",
+      "- 概念の定義そのものを上位概念や下位概念の意味に置き換えない。",
+      "- 概念1つにつき1つのクラスを作り（値オブジェクトに当たる概念は、上の決まりのとおり属性にする）、そのクラスの concept に元の概念名をそのまま書く。概念にないクラスを足すときは concept を空文字 \"\" にし、足した理由を note に書く。概念を省くときも、省いた理由を別のクラスの note に書く。",
+      "- 属性（attributes）には、名前（name）と型（type。例：文字列・整数・金額・日時・区分）を書く。",
+      "- 関係（relations）には、相手クラス（target）、種類（kind：関連／集約／コンポジション／継承 のどれか）、関係の意味（label）、多重度（multiplicity_self：このクラスの側、multiplicity_target：相手クラスの側。1、0..1、0..*、1..* のどれか）を書く。",
+      "- 相手クラス（target）は、この一覧の中にあるクラス名をそのまま書く。同じ関係を両方のクラスに重ねて書かない（片方だけに書く）。"]),
+    format: '{\n  "classes": [\n    {\n      "name": "クラス名",\n      "concept": "元になった概念名",\n      "side": "モノ または コト",\n      "description": "説明（30字まで）",\n      "attributes": [ { "name": "属性名", "type": "型" } ],\n      "relations": [ { "target": "相手クラス名", "kind": "関連", "label": "関係の意味", "multiplicity_self": "1", "multiplicity_target": "0..*" } ],\n      "note": ""\n    }\n  ]\n}',
+  },
+  s3: {
+    io: "渡すもの：工程2の全文＋要件＋用語集　／　返してもらうもの：集約・不変条件・コンテキスト・用語・実体の区別（トランザクション／マスタ）・責務",
+    head: "あなたはドメイン駆動設計（DDD）の設計者です。次の「ドメインモデル」「要件」「業務用語集」をもとに、DDD の設計をしてください。",
+    rules: [GL_RULE].concat(DEF_BLOCK, [
+      "- 集約（aggregates）の数に上限はない。必要なだけ作る。各集約について、集約ルート（root）と、境界の中に入る要素（members）を名前で書く。",
+      "- マスタがそのまま境界になる形で、集約とコンテキストを決める。境界は責任が分かれるところで切る。意味が変わるところでは切らない。",
+      "- 処理を表す語（計算・処理・受付・登録など）はコンテキスト名に使わない。取引はドメインの外に置く。",
+      "- ドメインの外に置いた取引も設計から外さない。予約・注文・取消・支払いなどの取引（業務上の出来事）にも、それぞれ集約を作り、集約ルート、中に入る要素、不変条件を書く。取消や支払いは、元の取引の状態を書き換えるだけで済ませず、独立した実体として ID（id）を持たせる。",
+      "- 1つのドメインに対する処理は、そのドメイン（集約・コンテキスト）の中に閉じ込める。ほかの集約の中身を直接書き換えず、ID で参照する。",
+      "- 各集約の不変条件（invariants）を、欄に具体的に書く（例：「返却日時は貸出日時より後である」）。「内部設計に保留」「未定」「TBD」のように書いて終わらせない。",
+      "- 各集約の責務（responsibilities）を書く。",
+      "- クラス・値オブジェクト（entities）は、エンティティか値オブジェクトかを kind に書いて区別する。エンティティには、トランザクションかマスタかを category に書き、識別子（id）を書く。値オブジェクトの category と id は空文字 \"\" でよい。集約の category はトランザクションかマスタのどちらかにする。",
+      "- 先に、各実体が取引または時間で変わるかを確かめてから、実体の区分（role）を次の4つのどれかにする。エンティティはどれも登録・改訂・廃止（アーカイブなどの引退）があり、その意味では状態を持つ。区分を決めるときは、登録・改訂・廃止は数えず、「取引または時間で変わるか」だけを見る。",
+      "  - リソース：取引または時間で変わらないエンティティ。改訂で変わるだけ（例：商品、価格表、座席種別、車両クラス、都道府県）。この道具では、リソースをこの意味だけで使う（在庫のように取引で変わるものは含めない）。分類（category）の「マスタ」とは別のもので、在庫のように分類はマスタでも、取引で変わるなら区分は取引・変動するものにする。「それ、どれ？」と聞いて指せる。",
+      "  - 取引・変動するもの：取引または時間で変わるエンティティ（例：予約、注文、在庫、顧客との契約、10分で失効する仮押さえ）。在庫は取引そのものではないが、取引で変わるのでここに入れる。「今どうなってる？」と聞ける。",
+      "  - ドメインサービス：エンティティや値オブジェクトに自然に置けない処理（例：料金計算、割引判定、取消可否の判定、平均評価の計算）。ステートレスが原則。ステートレスとは、どのインスタンスを使っても履歴によらず同じに使えること、サービス自身が自分の振る舞いに影響する状態を持たないこと。ID がなく、入力から結果を出すだけ。role には「ドメインサービス」と書く。集約にしない。kind・category・id は空文字 \"\" にし、aggregate にはそれを使う集約名を書く（使うドメインの中に置く。多くは取引側）。",
+      "  - 値オブジェクト：属性の組み合わせだけが意味を持つもの。ID がなく、変更しないのが原則（例：金額、期間、住所）。配送先として書き写した住所は値オブジェクト、会員の住所録の1件のように「それ、どれ？」と指せるものはエンティティ。kind は「値オブジェクト」。",
+      "- 見分け方：「それ、どれ？」と指せるならエンティティ、指せなくて値だけなら値オブジェクト。エンティティのうち、取引または時間で変わるなら取引・変動するもの、変わらないならリソース。どれにも当たらず、入力から結果を出すだけならドメインサービス。エンティティを「静的なエンティティ」「静的分類」「ステートレス」と呼ばない。「ステートレス」は処理（ドメインサービス）にだけ使い、エンティティやドメインをこの言葉で分けない。同じ言葉を2つの意味で使わない。",
+      "- 取引は1回の操作（申込む、承認する、確定する など）とする。1回の操作が終わって記録されたものは確定した状態で、ドメインに置く（例：申込済、承認待ち、カートの中身、仮押さえ）。入力途中の値や計算途中の値のような、1回の操作の途中の状態はドメインの外（画面や1回の処理の中だけ）に置き、実体や状態にしない。",
+      "- 取引または時間による状態の移り変わり（states）は、取引・変動するものにだけ書く（例：[\"仮押さえ\", \"確定\", \"取消\"]）。リソースの登録・改訂・廃止は書かない。ほかの区分では空の配列 [] にする。",
+      "- 計算した結果は、それを使った取引の属性として残す。「計算結果」という実体は作らない。平均評価のような集計も、元の記録から計算する処理の結果とし、リソース（商品など）には置かない。",
+      "- 各コンテキスト（ドメイン）の区別（nature）を「リソースドメイン」か「取引ドメイン」にする。リソースドメインは、エンティティがリソースだけのドメイン（例：商品カタログ、価格）。値オブジェクト・ドメインサービスは入ってよいが、取引・変動するものは入れない。取引ドメインは、取引・変動するものが入るドメイン（例：注文、在庫、予約）。取引・変動するものが1つでも入れば取引ドメインにする。判定の基準は「取引または時間で変わるか」だけで、リソースの登録・改訂・廃止は数えない。取引または時間で変わるかどうかが違うものは別のドメインに分け、変わり方が同じものは分けない（例：商品はリソースドメイン。在庫は倉庫の、注文は販売のドメインで、どちらも取引ドメイン）。",
+      "- 「価格表・販売条件（改訂だけで変わる）」と「顧客との契約（申込・変更・解約などの取引で変わる）」は別のものとして扱う。前者はリソースドメイン、後者は取引ドメインに入る。価格が商品の属性で改訂だけなら、価格のためのドメインを別に作らない。",
+      "- ドメインをまたいで状態が変わるときは、取引が相手のドメインの台帳に記録を残し、相手のドメインはその記録に従う（例：注文確定で在庫台帳に引当を記録する）。ドメインをまたぐ処理は取引の集約にまとめ、別の仕組みに分けない。",
+      "- 実体（entities）には、所属する集約名（aggregate）を必ず書く（空にしない）。",
+      "- 実体（entities）の parent には、上位の実体名を書く。工程2で kind：継承 だった関係は、下位の実体の parent に上位クラス名をそのまま書いて引き継ぐ。上位がないときは空文字 \"\"。",
+      "- 下位の実体（parent があるもの）の reason には、その下位だけの決まりを必ず書く（例：「座席の使用を条件としない」）。属性が上位と同じでも、この決まりがあるから下位にした、と分かるようにする。",
+      "- 種類を下位クラスにせず区分の値にしたものは、kind_values に、区分を持つ実体（owner）、区分の属性名（attribute）、値（values）、区分の値にした理由（reason。例：「金額が違うだけで、固有の決まりがない」）を書く。下位クラスにした種類は kind_values に書かない。",
+      "- ドメインは「何を管理するか」で分け、管理するものが違うものを1つのドメインに混ぜない。料金や割引の対象になるもの（例：学割の対象の学校）は、料金や割引の規則そのものではないので、規則のドメインの中に入れない。工程2でクラスになっていれば、それを管理するドメイン（題材の中で管理せず、規則で指定されるだけのものなら「指定された〇〇」のドメイン）に置き、規則からは ID や区分で指す。工程2で属性になっているものは、新しい実体を作らずそのままにする。どうしても規則のドメインの中に置くときは、その実体の reason に置いた理由を書く。一方で、運賃・料金・割引のように同じ規則として一緒に改訂されるものは、細かく分けず1つのドメインにまとめてよい。",
+      "- 境界づけられたコンテキスト（contexts）ごとに、含む集約の名前を書く。",
+      "- ユビキタス言語（terms）には、設計で使う用語と意味を書く。意味（definition）は、用語集に定義がある用語なら用語集の定義を変えずに書き、用語集にない用語や、用語集で「出典に定義なし」とされている用語なら、工程2の説明（description）をそのまま使う。"]),
+    format: '{\n  "contexts": [ { "name": "コンテキスト名", "nature": "リソースドメイン または 取引ドメイン", "description": "説明", "aggregates": ["集約名"] } ],\n  "aggregates": [\n    {\n      "name": "集約名",\n      "context": "属するコンテキスト名",\n      "root": "集約ルートの実体名",\n      "category": "トランザクション または マスタ",\n      "id": "識別子の名前（例：予約ID）",\n      "members": ["集約に含む実体・値オブジェクト"],\n      "invariants": ["不変条件"],\n      "responsibilities": ["責務"]\n    }\n  ],\n  "entities": [ { "name": "クラス・値オブジェクト・処理の名前", "role": "リソース／取引・変動するもの／ドメインサービス／値オブジェクト のどれか", "kind": "エンティティ または 値オブジェクト（ドメインサービスは空）", "category": "トランザクション または マスタ（値オブジェクト・ドメインサービスは空）", "aggregate": "所属する集約名（ドメインサービスはそれを使う集約名）", "id": "識別子の名前（値オブジェクト・ドメインサービスは空）", "parent": "上位の実体名（継承。なければ空）", "reason": "下位の実体は、その下位だけの決まり（必ず書く）。規則のドメインに対象を置いたときは、その理由。ほかは空", "states": ["状態（取引・変動するものだけ）"] } ],\n  "kind_values": [ { "owner": "区分を持つ実体名", "attribute": "区分の属性名", "values": ["区分の値"], "reason": "区分の値にした理由" } ],\n  "terms": [ { "term": "用語", "definition": "定義", "context": "使うコンテキスト名" } ]\n}',
+  },
+};
+function buildPrompt(id) {
+  const d = PROMPT[id], inp = stepInput(id);
+  return d.head + "\n\n# 決まり\n" + d.rules.join("\n") + "\n" + COMMON_TAIL + "\n\n# 出力形式（JSON）\n" + d.format + "\n\n" + inp.input + "\n";
+}
+// プロンプトに入れる JSON：字下げせず、一覧の要素1つを1行で書く（無料のAIチャットに貼りやすい長さにする）
+function compactJson(o) {
+  const keys = Object.keys(o);
+  return "{\n" + keys.map((k) => JSON.stringify(k) + ": " + (Array.isArray(o[k]) ? "[\n" + o[k].map((x) => "  " + JSON.stringify(x)).join(",\n") + "\n]" : JSON.stringify(o[k]))).join(",\n") + "\n}";
+}
+function buildFixPrompt(id, issues) {
+  const st = S.steps[id];
+  const prev = st.data ? compactJson(st.data) : st.paste.trim();
+  return buildPrompt(id) + "\n# 前回のあなたの出力\n<<<\n" + prev + "\n>>>\n\n# 直してほしい点\n" +
+    issues.map((x) => "- " + x.msg).join("\n") +
+    "\n\n上の「直してほしい点」をすべて直した全文を、同じ出力形式の JSON だけで出してください（前置き・説明は書かない）。\n";
+}
+
+// ---------- 一括モードのプロンプト（工程1〜3をまとめて1回で頼む） ----------
+const BATCH_ORDER = ["s1", "s15", "s2", "s3"];
+const BATCH_IO = "渡すもの：要件の全文、用語集の全文　／　返してもらうもの：工程1〜3の結果をまとめた1つの JSON（s1・s15・s2・s3）";
+const BATCH_TASK = {
+  s1: "「要件」を項目に分けて整理する。",
+  s15: "工程1の結果の項目名と未決事項から、業務の概念（ものごと・役割・出来事）を抜き出す。",
+  s2: "工程1.5の概念の一覧と「業務用語集」をもとに、ドメインモデル（クラスと関係）を作る。",
+  s3: "工程2のドメインモデルと「要件」「業務用語集」をもとに、ドメイン駆動設計（DDD）の設計をする。",
+};
+function buildBatchPrompt() {
+  const shared = new Set([GL_RULE].concat(DEF_BLOCK));
+  const indent = (t) => t.split("\n").map((l, i) => (i ? "  " + l : l)).join("\n");
+  const parts = BATCH_ORDER.map((id) => {
+    const def = STEPS.find((s) => s.id === id);
+    return "## " + def.title.replace("　", "：") + "（出力のキー \"" + id + "\"）\n" + BATCH_TASK[id] + "\n" + PROMPT[id].rules.filter((r) => !shared.has(r)).join("\n");
+  });
+  const format = "{\n" + BATCH_ORDER.map((id) => '  "' + id + '": ' + indent(PROMPT[id].format)).join(",\n") + "\n}";
+  return "あなたは業務分析とドメイン駆動設計（DDD）の担当者です。次の「要件」と「業務用語集」をもとに、下の工程1・1.5・2・3を順番に行い、4つの結果を1つの JSON にまとめて出してください。各工程は、その前の工程の結果をもとに行います。\n\n" +
+    "# 全体の決まり\n" + [GL_RULE].concat(DEF_BLOCK).join("\n") + "\n- 4つの工程の結果を、どれも省かずに出す（出力のキー s1・s15・s2・s3）。\n" + COMMON_TAIL + "\n\n" +
+    "# 工程ごとの決まり\n" + parts.join("\n\n") + "\n\n" +
+    "# 出力形式（JSON）\n" + format + "\n\n" + stepInput("s1").input + "\n";
+}
+// 貼り戻しから工程ごとの結果を取り出す（"s1" のほか "工程1" "step1" のようなキーも受け付ける）
+const BATCH_KEYS = { s1: ["s1", "工程1", "step1"], s15: ["s15", "工程1.5", "step1.5", "step15"], s2: ["s2", "工程2", "step2"], s3: ["s3", "工程3", "step3"] };
+function batchPart(obj, id) {
+  for (const k of BATCH_KEYS[id]) { const v = obj && obj[k]; if (v && typeof v === "object" && !Array.isArray(v)) return v; }
+  return null;
+}
+function buildBatchFixPrompt(issues) {
+  const prev = "{\n" + BATCH_ORDER.map((id) => JSON.stringify(id) + ": " + (S.steps[id].data ? compactJson(S.steps[id].data) : "null")).join(",\n") + "\n}";
+  return buildBatchPrompt() + "\n# 前回のあなたの出力\n<<<\n" + prev + "\n>>>\n\n# 直してほしい点\n" +
+    issues.map((x) => "- " + (x.step ? "【" + x.step + "】" : "") + x.msg).join("\n") +
+    "\n\n上の「直してほしい点」をすべて直したうえで、4つの工程（s1・s15・s2・s3）の全文を、同じ出力形式の JSON だけで出してください。直す点のない工程も省かずにそのまま入れてください（前置き・説明は書かない）。\n";
+}
+
+// ===================== 機械チェック =====================
+// 取引を表す言葉（同じ意味の言い方をまとめる）
+const ROLES = ["リソース", "取引・変動するもの", "ドメインサービス", "値オブジェクト"];
+const ROLE_LABEL = {};
+const TX_GROUPS = [
+  ["予約"], ["注文", "発注", "受注"], ["取消", "取り消", "キャンセル", "解約", "解除"], ["支払", "支払い", "決済", "入金"], ["返金", "払い戻"],
+  ["契約"], ["申込", "申し込"], ["請求"], ["貸出", "貸し出", "貸渡", "貸し渡"], ["返却"], ["精算"], ["検針"], ["延長"], ["変更"],
+];
+const ID_GROUPS = [["取消", "取り消", "キャンセル", "解約", "解除"], ["支払", "支払い", "決済", "入金"], ["返金", "払い戻"]];
+const PENDING_RE = /保留|未定|TBD|tbd|後で決|内部設計|検討中|要検討|^[-－ー―]+$/;
+// 同じ意味の言い方を、まとめの先頭の語に置き換える（表記ゆれの候補を見つけるため）
+function canon(s) { let t = norm(s); for (const g of TX_GROUPS) for (const w of g.slice(1)) t = t.split(norm(w)).join(norm(g[0])); return t; }
+function hasAny(text, words) { const t = norm(text); return words.some((w) => t.includes(norm(w))); }
+
+function bigrams(s) { const t = norm(s); const g = new Set(); for (let i = 0; i < t.length - 1; i++) g.add(t.slice(i, i + 2)); if (t.length === 1) g.add(t); return g; }
+function similarity(a, b) { const A = bigrams(a), B = bigrams(b); if (!A.size || !B.size) return 0; let n = 0; for (const x of A) if (B.has(x)) n++; return n / Math.min(A.size, B.size); }
+
+// 用語のチェック：用語集にない用語、表記ゆれ、定義の意味のずれ
+function termIssues(terms, where) {
+  const gl = parseGlossary(S.gl), out = [], known = [];
+  const glMap = glossaryMap();
+  for (const t of terms) {
+    const name = str(t.term); if (!name) continue;
+    const g = glMap.get(norm(name));
+    if (g) {
+      if (str(t.definition) && g.def && !NO_DEF_RE.test(g.def) && similarity(t.definition, g.def) < 0.34)
+        out.push({ level: "warn", short: where + "の用語「" + name + "」の定義（用語集と言い方が違う）", ack: { key: "def:" + norm(name) + ":" + hash(str(t.definition)), label: "このままでよい" },
+          msg: where + "の用語「" + name + "」の定義が、用語集の定義と言い方が大きく違うため、確認に挙げました（用語集：「" + g.def + "」／結果：「" + str(t.definition) + "」）。これはエラーではありません。意味が変わっている場合は、用語集の意味に合わせてください。同じ意味を設計の言葉で言い直しただけ（例：「注文の一行」を「注文に含まれる本と数量」と書いた）なら、そのままで問題ありません。「このままでよい」を押すと、この確認は消えます。" });
+    } else if (inSource(name)) {
+      // 要件・工程1・工程1.5・工程2に、その表記のまま出てくる語は、用語集の語を含んでいても別の語として扱う（例：低在庫は在庫とは別）
+      known.push(name);
+    } else {
+      // 表記ゆれの候補は、要件にも前の工程にも出てこず、用語集の語と表記が近いものだけにする
+      //  ・同じ意味の言い方に置き換えると同じになる（キャンセル料＝取消料、支払い＝支払）
+      //  ・文字がほとんど同じ（1字違いまで。例：要件にもモデルにもない「在庫数」と用語集の「在庫」）
+      //  ・用語集の語を縮めた言い方（「賦課金」＝「再生可能エネルギー発電促進賦課金」の後ろの部分）
+      //  ただし、用語集の文の中で、それだけで使われている語（「乗車券類：乗車券、急行券…」の「乗車券」）は別の語として扱い、
+      //  文字が近いだけでは候補にしない（同じ意味の言い方のときだけ候補にする）
+      const b = norm(name);
+      const ownWord = usedAlone(b, gl);
+      const near = gl.filter((x) => {
+        const a = norm(x.term); if (a.length < 2 || b.length < 2 || a === b) return false;
+        if (canon(a) === canon(b)) return true;
+        if (ownWord) return false;
+        return (Math.abs(a.length - b.length) <= 1 && similarity(a, b) >= 0.75) || (a.length > b.length && a.endsWith(b));
+      }).map((x) => x.term);
+      const q = near.map((x) => "「" + x + "」").join("・");
+      if (near.length) out.push({ level: "warn", short: where + "の用語「" + name + "」（表記ゆれの候補：" + near.join("、") + "）", ack: { key: "term:" + norm(name) + ">" + near.map(norm).join(","), label: "別の概念として扱う" },
+        msg: where + "の用語「" + name + "」は用語集になく、要件にも前の工程（工程1〜2）にも出てきません。用語集の" + q + "と表記が近いため、表記ゆれの候補に挙げました。これはエラーではありません。" + q + "と同じものを指す場合は、用語集の表記にそろえてください。別のものを指す場合（例：在庫＝数量、低在庫＝在庫がしきい値を下回った記録）は、そのままで問題ありません。「別の概念として扱う」を押すと、この確認は消えます。" });
+      else out.push({ level: "warn", short: where + "の用語「" + name + "」（用語集にも要件・前の工程にもない語）", ack: { key: "new:" + norm(name), label: "このまま使う" },
+        msg: where + "の用語「" + name + "」は、用語集にも、要件・前の工程（工程1〜2）にも出てきません。AIが新しく作った語かもしれないため、確認に挙げました。これはエラーではありません。要件や用語集の言葉で言えるなら、その表記にそろえてください。設計で新しく名前を付けたもの（例：集約やドメインの名前）なら、そのままで問題ありません。「このまま使う」を押すと、この確認は消えます。" });
+    }
+  }
+  // 要件や前の工程に出てくる語は、用語集になくても正しい語なので、直す対象にしない（知らせるだけ）
+  if (known.length) out.push({ level: "info", msg: "用語集にない語ですが、要件か前の工程（工程1〜2）にその表記のまま出てくるので、そのままで構いません：" + known.join("、") + "。用語集の語を含んでいても、別の語として扱います（例：低在庫は在庫とは別、未ログインのカートはカートとは別）。必要なら用語集に足してください。" });
+  return out;
+}
+// 用語集の文の中に、その語が「もっと長い用語集の語の一部」ではない形で出てくるか
+// （例：「乗車券類：乗車券、急行券…」の「乗車券」は単独で出てくる。「賦課金」は「再生可能エネルギー発電促進賦課金」の一部としてしか出てこない）
+function usedAlone(b, gl) {
+  const text = norm(S.gl);
+  const longer = []; for (const x of gl) for (const al of x.aliases) { const a = norm(al); if (a.length > b.length && a.includes(b)) longer.push(a); }
+  for (let i = text.indexOf(b); i >= 0; i = text.indexOf(b, i + 1)) {
+    const covered = longer.some((a) => { for (let j = text.indexOf(a); j >= 0; j = text.indexOf(a, j + 1)) if (j <= i && i + b.length <= j + a.length) return true; return false; });
+    if (!covered) return true;
+  }
+  return false;
+}
+// 要件の文か、前の工程（工程1の項目、工程1.5の概念、工程2のクラス・属性）に、その表記のまま出てくる語か
+function inSource(name) {
+  const n = norm(name); if (!n) return false;
+  if (norm(S.req).includes(n)) return true;
+  const s1 = S.steps.s1.data, s15 = S.steps.s15.data;
+  if (s1 && arr(s1.items).some((it) => norm(it && it.name).includes(n) || norm(it && it.content).includes(n))) return true;
+  if (s15 && arr(s15.concepts).some((c) => norm(c && c.name) === n)) return true;
+  return step2Classes().some((c) => norm(c && c.name) === n || norm(c && c.concept) === n || arr(c && c.attributes).some((a) => norm(a && a.name) === n));
+}
+
+function needStr(o, k, label, issues, level) { if (!str(o && o[k])) { issues.push({ level: level || "error", msg: label }); return false; } return true; }
+
+// 要件・用語集に書かれた「種類の上下」（上位と、その下位の種類）を拾う。
+// 例：「特急料金は、指定席・自由席・立席で金額が違う」「特別急行料金には指定席・立席・自由席がある」「A は B の一種」、用語集の「急行料金：特別急行料金と普通急行料金」
+const KIND_ITEM = "[^\\s、。・，,はをがでにとのか「」『』（）()：:]{1,14}";
+const KIND_LIST = KIND_ITEM + "(?:(?:・|、|，|,|と)" + KIND_ITEM + ")+";
+function kindHints() {
+  const out = [];
+  const add = (parent, list, one) => {
+    const pa = str(parent).replace(/^(また|なお|ただし)、?/, "").replace(/^申し?込み?$/, "申込");
+    const kids = Array.from(new Set(str(list).replace(/など$/, "").split(/・|、|，|,|と|か/).map((x) => str(x).replace(/など$/, "")).filter((x) => x && norm(x) !== norm(pa))));
+    if (!pa || !kids.length || (kids.length < 2 && !one)) return;
+    const same = out.find((h) => norm(h.parent) === norm(pa));
+    if (same) { for (const k of kids) if (!same.kids.some((x) => norm(x) === norm(k))) same.kids.push(k); } else out.push({ parent: pa, kids });
+  };
+  const sentences = (t) => str(t).split(/[。\n]/).map((x) => x.replace(/^\s*(#+|[-*・●]|\d+[.．)）]|\|)\s*/, "").trim()).filter(Boolean);
+  const pats = [
+    [new RegExp("^(" + KIND_ITEM + ")は、?(" + KIND_LIST + ")で.*(違う|異なる|分かれ|分け)"), 1, 2],
+    [new RegExp("(" + KIND_ITEM + ")には、?(" + KIND_LIST + ")(?:など)?(?:の(?:役割|種類|区分))?が(ある|あります)"), 1, 2],
+    [new RegExp("^(" + KIND_ITEM + ")は、?(" + KIND_ITEM + "か" + KIND_ITEM + ")(?:の|で)"), 1, 2],
+    [new RegExp("(" + KIND_ITEM + "・" + KIND_ITEM + ")(?:の|を)(申込|申し込|依頼|手続)"), 2, 1],
+    [new RegExp("(" + KIND_ITEM + ")の種類は、?(" + KIND_LIST + ")"), 1, 2],
+    // 「〜類」「〜方法」「〜種別」のように、種類の集まりを表す語の言い切りだけ（「在庫は保管数、引当数…」のような属性の並びは拾わない）
+    [new RegExp("^(" + KIND_ITEM + "(?:類|方法|種別|区分))は、?(" + KIND_LIST + ")(?:など)?(?:である|です)?$"), 1, 2],
+  ];
+  const scan = (t) => { for (const x of sentences(t)) for (const [re, a, b] of pats) { const m = x.match(re); if (m) add(m[a], m[b]); } };
+  scan(S.req);
+  for (const g of parseGlossary(S.gl)) {
+    scan(g.def);
+    const first = str(g.def).split("。")[0];
+    if (new RegExp("^" + KIND_LIST + "(?:など)?$").test(first)) add(g.term, first);
+    const one = str(g.def).match(new RegExp("^(" + KIND_ITEM + ")の一種"));
+    if (one) add(one[1], g.term, true); // 「〜の一種」は下位が1つでもよい
+  }
+  for (const x of sentences(S.req)) { const m = x.match(new RegExp("(" + KIND_ITEM + ")は、?(" + KIND_ITEM + ")の一種")); if (m) add(m[2], m[1], true); }
+  return out;
+}
+// 要件に、その名前を主語にした決まり（「自由席は…」「返品が…」「…は指定席だけ」）があれば、その文を返す
+const reEsc = (t) => String(t).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+function ownRule(name) {
+  const k = reEsc(str(name)); if (!k) return "";
+  const subj = new RegExp("(^|、|，|\\s)" + k + "[^、。はがを\\s]{0,6}?(は|が)"), only = new RegExp(k + "[^、。\\s]{0,6}?(だけ|のみ|に限)");
+  // 主語が上位の名前（例：「乗車券類は」）になっている文は、下位（乗車券）の決まりに数えない
+  const parents = new Set(kindHints().map((h) => norm(h.parent)));
+  for (const x of str(S.req).split(/[。\n]/)) {
+    const t = x.replace(/^\s*(#+|[-*・●]|\d+[.．)）])\s*/, "").trim(); if (!t) continue;
+    const m = t.match(subj);
+    if (m && !parents.has(norm(m[0].replace(/^[、，\s]/, "").replace(/(は|が)$/, "")))) return t;
+    if (only.test(t)) return t;
+  }
+  return "";
+}
+// 下位ごとに決まりが違う種類（下位の名前を主語にした決まりがある種類）が、概念・クラスに入っているか。
+// 金額や名前しか違わない種類は区分の値で足りるので、入っていなくても知らせない
+function kindIssues(names, what, how) {
+  const I = [], has = (k) => names.some((n) => norm(n).includes(norm(k)));
+  for (const h of kindHints()) {
+    const miss = h.kids.filter((k) => !has(k) && ownRule(k));
+    if (miss.length) I.push({ level: "warn", msg: "要件には「" + h.parent + "」の種類のうち、" + miss.map((k) => "「" + k + "」（例：「" + ownRule(k) + "」）").join("、") + "を主語にした決まりがありますが、" + what + "にありません。" + how });
+  }
+  return I;
+}
+// 利用者が確認済みにしたもの（「別の概念として扱う」など）は、問題なし（info）として出し、記録を残す
+function check(id, obj) {
+  const acks = (S && S.acks) || {};
+  return checkRaw(id, obj).map((x) => {
+    if (x.level !== "warn" || !x.ack || !acks[x.ack.key]) return x;
+    return { level: "info", acked: x.ack.key, msg: "確認済み（" + acks[x.ack.key].label + "）：" + (x.short || x.msg) };
+  });
+}
+function checkRaw(id, obj) {
+  const I = [];
+  if (id === "s1") {
+    const items = obj.items;
+    if (!Array.isArray(items) || !items.length) { I.push({ level: "error", msg: "「items」の一覧がありません（出力形式どおりに items の配列で出してください）。" }); return I; }
+    items.forEach((it, i) => {
+      const n = str(it && it.name) || "（" + (i + 1) + "番目）";
+      needStr(it, "name", (i + 1) + "番目の項目の項目名（name）が空です。", I);
+      needStr(it, "content", "項目「" + n + "」の内容（content）が空です。", I);
+      if (it && it.open_issues != null && !Array.isArray(it.open_issues)) I.push({ level: "error", msg: "項目「" + n + "」の未決事項（open_issues）が配列ではありません。" });
+      if (it && it.open_issues == null) I.push({ level: "error", msg: "項目「" + n + "」に未決事項（open_issues）の欄がありません（なければ [] と書く）。" });
+    });
+    // 語の対応表：用語集の語として書かれたものが、本当に用語集にあるか
+    if (obj.term_map != null && !Array.isArray(obj.term_map)) I.push({ level: "error", msg: "語の対応表（term_map）が配列ではありません。" });
+    else if (obj.term_map == null) I.push({ level: "warn", msg: "語の対応表（term_map）がありません。" });
+    else {
+      const glm = glossaryMap();
+      const notIn = obj.term_map.map((m) => str(m && m.glossary)).filter((g) => g && !glm.has(norm(g)));
+      if (notIn.length) I.push({ level: "warn", msg: "語の対応表で「用語集の語」とされているのに、用語集にない語があります：" + Array.from(new Set(notIn)).join("、") });
+    }
+  }
+  if (id === "s15") {
+    const cs = obj.concepts;
+    if (!Array.isArray(cs) || !cs.length) { I.push({ level: "error", msg: "「concepts」の一覧がありません。" }); return I; }
+    const seen = new Set();
+    cs.forEach((c, i) => {
+      if (!needStr(c, "name", (i + 1) + "番目の概念の概念名（name）が空です。", I)) return;
+      const n = str(c.name);
+      if (!str(c.description)) I.push({ level: "error", msg: "概念「" + n + "」の説明（description）が空です。説明を書いてください。" });
+      if (seen.has(norm(n))) I.push({ level: "warn", msg: "概念「" + n + "」が2回出てきます。" });
+      seen.add(norm(n));
+    });
+    I.push(...kindIssues(cs.map((c) => str(c && c.name)), "概念", "下位ごとに決まりが違う種類は、上位の概念の区分（〇〇種別など）にまとめず、下位の種類も概念として出してください。"));
+  }
+  if (id === "s2") {
+    const cls = obj.classes;
+    if (!Array.isArray(cls) || !cls.length) { I.push({ level: "error", msg: "「classes」の一覧がありません。" }); return I; }
+    const names = new Set(cls.map((c) => norm(c && c.name)));
+    cls.forEach((c, i) => {
+      if (!needStr(c, "name", (i + 1) + "番目のクラスのクラス名（name）が空です。", I)) return;
+      const n = str(c.name);
+      if (!["モノ", "コト"].includes(str(c.side))) I.push({ level: "error", msg: "クラス「" + n + "」の side が「モノ」「コト」のどちらでもありません（「" + str(c.side) + "」）。先にマスタ（モノ）とトランザクション（コト）を分けてください。" });
+      if (!str(c.description)) I.push({ level: "warn", msg: "クラス「" + n + "」の説明（description）が空です。" });
+      if (c.attributes != null && !Array.isArray(c.attributes)) I.push({ level: "error", msg: "クラス「" + n + "」の属性（attributes）が配列ではありません。" });
+      if (c.relations != null && !Array.isArray(c.relations)) I.push({ level: "error", msg: "クラス「" + n + "」の関係（relations）が配列ではありません。" });
+      arr(c.attributes).forEach((a, j) => { if (!str(a && a.name)) I.push({ level: "error", msg: "クラス「" + n + "」の " + (j + 1) + " 番目の属性名が空です。" }); });
+      arr(c.relations).forEach((r) => {
+        const t = str(r && r.target);
+        if (!t) { I.push({ level: "error", msg: "クラス「" + n + "」の関係に、相手クラス（target）が空のものがあります。" }); return; }
+        if (!names.has(norm(t))) I.push({ level: "error", msg: "クラス「" + n + "」の関係の相手「" + t + "」が、クラスの一覧にありません。" });
+        if (!str(r.multiplicity_self) || !str(r.multiplicity_target)) I.push({ level: "error", msg: "クラス「" + n + "」→「" + t + "」の関係に多重度がありません（multiplicity_self と multiplicity_target）。" });
+        if (!["関連", "集約", "コンポジション", "継承"].includes(str(r.kind))) I.push({ level: "warn", msg: "クラス「" + n + "」→「" + t + "」の関係の種類「" + str(r.kind) + "」が、関連／集約／コンポジション／継承のどれでもありません。" });
+      });
+    });
+    // 工程1.5の概念との対応
+    const concepts = step15Concepts().map((c) => str(c.name)).filter(Boolean);
+    const covered = new Set();
+    const added = [];
+    for (const c of cls) {
+      const key = norm(c && c.concept) || norm(c && c.name);
+      const hit = concepts.find((k) => norm(k) === key) || concepts.find((k) => norm(k) === norm(c && c.name));
+      if (hit) covered.add(norm(hit)); else if (str(c && c.name)) added.push(str(c.name) + (str(c.note) ? "（理由：" + str(c.note) + "）" : ""));
+    }
+    // 値オブジェクトとして属性にした概念（属性名・型・note に出てくる）は、消えた概念に数えない
+    // 属性名・型がその概念名と同じか、note に「〇〇は値オブジェクト…」と書いてあるものだけを数える（ほかの文に語が出てくるだけでは数えない）
+    const attrWords = new Set(cls.flatMap((c) => arr(c && c.attributes).flatMap((a) => [norm(a && a.name), norm(a && a.type)])));
+    const voNotes = cls.flatMap((c) => str(c && c.note).split(/[。\n]/).filter((x) => x.includes("値オブジェクト")).map((x) => norm(x.split(/は、?値オブジェクト/)[0])));
+    const asAttr = concepts.filter((k) => !covered.has(norm(k)) && (attrWords.has(norm(k)) || voNotes.some((x) => x.split(/[・、,／]/).some((w) => w === norm(k)))));
+    const lost = concepts.filter((k) => !covered.has(norm(k)) && !asAttr.includes(k));
+    if (asAttr.length) I.push({ level: "info", msg: "工程1.5の概念のうち、値オブジェクトとしてクラスの属性にしたもの：" + asAttr.join("、") + "。" });
+    if (added.length) I.push({ level: "warn", msg: "工程1.5の概念にないクラスが増えています：" + added.join("、") });
+    if (lost.length) I.push({ level: "warn", msg: "工程1.5の概念のうち、対応するクラスがないもの（消えた概念）：" + lost.join("、") });
+    if (!added.length && !lost.length && concepts.length) I.push({ level: "info", msg: "工程1.5の概念 " + concepts.length + " 件すべてに、クラスか属性が対応しています。" });
+    // 種類の上下：下位の種類がクラスにあるか、上位と継承で結ばれているか
+    const clsNames = cls.map((c) => str(c && c.name)).filter(Boolean);
+    I.push(...kindIssues(clsNames, "クラス", "下位ごとに決まりが違う種類は、区分の値や属性（〇〇種別など）に潰さず、下位クラスを作って上位クラスと継承（kind：継承）で結んでください。"));
+    const inherit = new Set();
+    for (const c of cls) for (const r of arr(c && c.relations)) if (str(r && r.kind) === "継承") { inherit.add(norm(c.name) + ">" + norm(r.target)); inherit.add(norm(r.target) + ">" + norm(c.name)); }
+    const notLinked = [];
+    for (const h of kindHints()) {
+      const pc = clsNames.find((n) => norm(n) === norm(h.parent)) || clsNames.find((n) => norm(n).includes(norm(h.parent)) || norm(h.parent).includes(norm(n)));
+      if (!pc) continue;
+      for (const k of h.kids) {
+        const kc = clsNames.find((n) => norm(n) === norm(k)) || clsNames.find((n) => norm(n) !== norm(pc) && norm(n).includes(norm(k)));
+        if (!kc || norm(kc) === norm(pc) || !ownRule(k)) continue;
+        // 間に中間の上位クラスがあってもよい（下位クラスがどこかへ継承していれば足りる）
+        if (!inherit.has(norm(kc) + ">" + norm(pc)) && !cls.some((c) => norm(c && c.name) === norm(kc) && arr(c.relations).some((r) => str(r && r.kind) === "継承"))) notLinked.push(kc + " → " + pc);
+      }
+    }
+    if (notLinked.length) I.push({ level: "warn", msg: "下位ごとに決まりが違う種類なのに、継承で結ばれていないクラスがあります：" + notLinked.join("、") + "。下位クラスの relations に、上位クラスへの継承（kind：継承）を書いてください。" });
+    // 金額や名前しか違わないのに下位クラスになっている（固有の属性・関係がなく、要件にもその名前を主語にした決まりがない）
+    const PLAIN = /金額|料金|価格|単価|額|率|名称|名前|名$/;
+    const valueOnly = [];
+    for (const c of cls) {
+      const up = arr(c && c.relations).find((r) => str(r && r.kind) === "継承");
+      if (!up) continue;
+      const ownAttr = arr(c.attributes).filter((a) => str(a && a.name) && !PLAIN.test(str(a.name)));
+      const ownRel = arr(c.relations).filter((r) => str(r && r.kind) !== "継承");
+      const kid = (kindHints().flatMap((h) => h.kids).find((k) => norm(c.name).includes(norm(k)))) || str(c.name);
+      if (!ownAttr.length && !ownRel.length && !ownRule(c.name) && !ownRule(kid)) valueOnly.push(str(c.name) + " → " + str(up.target));
+    }
+    const emptyKid = [];
+    for (const c of cls) {
+      const up = arr(c && c.relations).find((r) => str(r && r.kind) === "継承");
+      if (!up || valueOnly.includes(str(c.name) + " → " + str(up.target))) continue;
+      if (!arr(c.attributes).some((a) => str(a && a.name)) && !arr(c.relations).some((r) => str(r && r.kind) !== "継承") && !str(c.note)) emptyKid.push(str(c.name));
+    }
+    if (emptyKid.length) I.push({ level: "warn", msg: "その下位だけの属性・関係・決まりが何もない下位クラスがあります：" + emptyKid.join("、") + "。下位にした理由になる、その下位だけの決まりを note に「決まり：〜」と書いてください（決まりがないなら、下位クラスにせず区分の値にしてください）。" });
+    if (valueOnly.length) I.push({ level: "warn", msg: "金額や名前しか違わないように見える下位クラスがあります：" + valueOnly.join("、") + "（固有の属性・関係がなく、要件にもその名前を主語にした決まりがありません）。区分の値で足りるなら、下位クラスにせず、上位クラスの区分の属性にしてください。" });
+  }
+  if (id === "s3") {
+    for (const k of ["contexts", "aggregates", "entities", "terms"]) if (!Array.isArray(obj[k])) I.push({ level: "error", msg: "「" + k + "」の一覧がありません。" });
+    if (I.length) return I;
+    const aggs = obj.aggregates, ents = obj.entities, ctxs = obj.contexts;
+    if (!aggs.length) I.push({ level: "error", msg: "集約（aggregates）が1つもありません。" });
+    const aggNames = new Set(aggs.map((a) => norm(a && a.name)));
+    const ctxNames = new Set(ctxs.map((c) => norm(c && c.name)));
+    ctxs.forEach((c, i) => {
+      if (!needStr(c, "name", (i + 1) + "番目のコンテキストの名前が空です。", I)) return;
+      if (/計算|処理|受付|登録|照会|算出|集計|判定/.test(str(c.name))) I.push({ level: "warn", msg: "コンテキスト「" + str(c.name) + "」の名前に処理を表す語が入っています。処理の名前ではなく、責任が分かれるところで切ってください。" });
+      arr(c.aggregates).forEach((a) => { if (!aggNames.has(norm(a))) I.push({ level: "warn", msg: "コンテキスト「" + str(c.name) + "」に書かれた集約「" + str(a) + "」が、集約の一覧にありません。" }); });
+    });
+    aggs.forEach((a, i) => {
+      if (!needStr(a, "name", (i + 1) + "番目の集約の名前が空です。", I)) return;
+      const n = str(a.name);
+      if (!["トランザクション", "マスタ"].includes(str(a.category))) I.push({ level: "error", msg: "集約「" + n + "」の区別（category）が「トランザクション」「マスタ」のどちらでもありません（「" + str(a.category) + "」）。" });
+      if (str(a.context) && ctxs.length && !ctxNames.has(norm(a.context))) I.push({ level: "warn", msg: "集約「" + n + "」のコンテキスト「" + str(a.context) + "」が、コンテキストの一覧にありません。" });
+      needStr(a, "root", "集約「" + n + "」の集約ルート（root）が空です。", I);
+      const inv = arr(a.invariants).map(str).filter(Boolean);
+      if (!inv.length) I.push({ level: "error", msg: "集約「" + n + "」の不変条件（invariants）が空です。具体的に書いてください。" });
+      const pend = inv.filter((x) => PENDING_RE.test(x));
+      if (pend.length) I.push({ level: "error", msg: "集約「" + n + "」の不変条件が「" + pend.join("」「") + "」になっています。保留にせず、具体的な条件を書いてください。" });
+      if (!arr(a.responsibilities).map(str).filter(Boolean).length) I.push({ level: "error", msg: "集約「" + n + "」の責務（responsibilities）が空です。" });
+    });
+    ents.forEach((e, i) => {
+      if (!needStr(e, "name", (i + 1) + "番目の実体の名前が空です。", I)) return;
+      const n = str(e.name), kind = str(e.kind), role = str(e.role), proc = role === "ドメインサービス";
+      if (!ROLES.includes(role)) I.push({ level: "warn", msg: "「" + n + "」の区分（role）が「" + ROLES.join("」「") + "」のどれでもありません（「" + role + "」）。" });
+      if (!proc && !["エンティティ", "値オブジェクト"].includes(kind)) I.push({ level: "error", msg: "「" + n + "」の kind が「エンティティ」「値オブジェクト」のどちらでもありません（「" + kind + "」）。" });
+      if (!proc && kind !== "値オブジェクト" && !["トランザクション", "マスタ"].includes(str(e.category))) I.push({ level: "error", msg: "エンティティ「" + n + "」の区別（category）が「トランザクション」「マスタ」のどちらでもありません（「" + str(e.category) + "」）。" });
+      if (arr(e.states).map(str).filter(Boolean).length && role !== "取引・変動するもの" && ROLES.includes(role)) I.push({ level: "warn", msg: "「" + n + "」は" + (ROLE_LABEL[role] || role) + "なのに、状態の移り変わり（states）が書かれています。取引または時間による状態の移り変わりは、取引・変動するものにだけ書いてください。" });
+      if (!proc && kind === "エンティティ" && !str(e.id)) I.push({ level: "warn", msg: "エンティティ「" + n + "」に識別子（id）がありません。" });
+      if (!str(e.aggregate)) I.push({ level: "error", msg: "実体「" + n + "」の所属集約（aggregate）が空です。所属する集約名を書いてください。" });
+      else if (!aggNames.has(norm(e.aggregate))) I.push({ level: "warn", msg: "実体「" + n + "」の所属集約「" + str(e.aggregate) + "」が、集約の一覧にありません。" });
+    });
+    // 工程2との対応：増えた実体、継承の引き継ぎ
+    const cls2 = step2Classes().filter((c) => str(c && c.name));
+    const entNames = new Set(ents.map((e) => norm(e && e.name)));
+    if (cls2.length) {
+      const c2 = new Set(cls2.map((c) => norm(c.name)));
+      // 値オブジェクトと、取引の決まり（取消・支払いなどを独立した実体にする）で足したエンティティは除く
+      const extra = ents.filter((e) => str(e && e.kind) !== "値オブジェクト" && str(e && e.role) !== "ドメインサービス" && !TX_GROUPS.some((g) => hasAny(str(e && e.name), g))).map((e) => str(e && e.name)).filter((n) => n && !c2.has(norm(n)));
+      if (extra.length) I.push({ level: "warn", msg: "工程2のクラスにないエンティティが増えています：" + extra.join("、") + "。工程2のクラス名をそのまま使い、工程2にないエンティティは作らないでください（工程2のクラスの一部なら、そのクラスにまとめてください）。" });
+      const lostParent = [];
+      for (const c of cls2) for (const r of arr(c.relations)) {
+        if (str(r && r.kind) !== "継承" || !entNames.has(norm(c.name))) continue;
+        const e = ents.find((x) => norm(x && x.name) === norm(c.name));
+        if (norm(e && e.parent) !== norm(r.target)) lostParent.push(str(c.name) + " → " + str(r.target));
+      }
+      if (lostParent.length) I.push({ level: "warn", msg: "工程2の継承が、工程3の実体の parent に引き継がれていません：" + lostParent.join("、") + "。下位の実体の parent に上位クラス名を書いてください。" });
+    }
+    // ドメインサービスが集約になっていないか
+    const procAgg = ents.filter((e) => str(e && e.role) === "ドメインサービス").map((e) => str(e.name)).filter((n) => aggs.some((a) => norm(a && a.name) === norm(n) || norm(a && a.root) === norm(n)));
+    if (procAgg.length) I.push({ level: "warn", msg: "ドメインサービスが集約（またはその集約ルート）になっています：" + procAgg.join("、") + "。ドメインサービスは集約にせず、それを使う集約（多くは取引）の中に置いてください。" });
+    // リソースドメインに、取引または時間で変わるものが入っていないか
+    const ctxOf = new Map(aggs.map((a) => [norm(a && a.name), str(a && a.context)]));
+    ctxs.forEach((c) => { (arr(c && c.aggregates)).forEach((a) => { if (!ctxOf.get(norm(a))) ctxOf.set(norm(a), str(c.name)); }); });
+    const natureOf = new Map(ctxs.map((c) => [norm(c && c.name), str(c && c.nature)]));
+    ctxs.forEach((c) => { if (str(c && c.name) && !["リソースドメイン", "取引ドメイン"].includes(str(c.nature))) I.push({ level: "warn", msg: "コンテキスト「" + str(c.name) + "」の区別（nature）が「リソースドメイン」「取引ドメイン」のどちらでもありません（「" + str(c.nature) + "」）。" }); });
+    const inStatic = [];
+    for (const e of ents) {
+      const changes = str(e && e.role) === "取引・変動するもの" || arr(e && e.states).map(str).filter(Boolean).length > 0;
+      const cn = ctxOf.get(norm(e && e.aggregate));
+      if (changes && cn && natureOf.get(norm(cn)) === "リソースドメイン") inStatic.push(str(e.name) + "（" + cn + "）");
+    }
+    for (const a of aggs) { const cn = str(a && a.context); if (str(a && a.category) === "トランザクション" && natureOf.get(norm(cn)) === "リソースドメイン") inStatic.push(str(a.name) + "（" + cn + "・取引の集約）"); }
+    if (inStatic.length) I.push({ level: "warn", msg: "リソースドメインに、取引または時間で変わるものが入っています：" + Array.from(new Set(inStatic)).join("、") + "。取引ドメインに分けるか、ドメインの区別を見直してください。" });
+    const noReason = ents.filter((e) => str(e && e.parent) && !str(e && e.reason)).map((e) => str(e.name));
+    if (noReason.length) I.push({ level: "warn", msg: "下位の実体に、その下位だけの決まり（reason）が書かれていません：" + noReason.join("、") + "。下位にした理由になる決まりを reason に書いてください。" });
+    if (obj.kind_values != null && !Array.isArray(obj.kind_values)) I.push({ level: "warn", msg: "区分の値の一覧（kind_values）が配列ではありません。" });
+    else {
+      const kv = arr(obj.kind_values);
+      const kvBad = kv.filter((k) => str(k && k.owner) && !entNames.has(norm(k.owner))).map((k) => str(k.owner));
+      if (kvBad.length) I.push({ level: "warn", msg: "区分の値の一覧（kind_values）の owner が、実体の一覧にありません：" + Array.from(new Set(kvBad)).join("、") + "。" });
+      const kvNoReason = kv.filter((k) => arr(k && k.values).length && !str(k && k.reason)).map((k) => str(k.owner) + "の" + str(k.attribute));
+      if (kvNoReason.length) I.push({ level: "warn", msg: "区分の値にした理由（reason）が書かれていません：" + kvNoReason.join("、") + "。" });
+      // 同じ上位の下で、下位クラスと区分の値の両方になっているもの（区分を持つ実体が、その下位クラスの上位と同じとき）
+      const parentOf = new Map(ents.filter((e) => str(e && e.parent)).map((e) => [norm(e.name), norm(e.parent)]));
+      const both = kv.flatMap((k) => arr(k && k.values).map(str).filter((v) => v && parentOf.get(norm(v)) === norm(k && k.owner)));
+      if (both.length) I.push({ level: "warn", msg: "同じ種類が、下位クラスと区分の値の両方になっています：" + Array.from(new Set(both)).join("、") + "。どちらか一方にしてください。" });
+    }
+    const badParent = ents.filter((e) => str(e && e.parent) && !entNames.has(norm(e.parent))).map((e) => str(e.name) + "（parent：" + str(e.parent) + "）");
+    if (badParent.length) I.push({ level: "warn", msg: "実体の上位（parent）が、実体の一覧にありません：" + badParent.join("、") + "。" });
+    // 要件に出てくる取引が、集約に入っているか
+    const aggText = (a) => [a.name, a.root].concat(arr(a.members)).map(str).join(" ");
+    const missing = [], inInv = [];
+    for (const g of TX_GROUPS) {
+      if (!hasAny(S.req, g)) continue;
+      const inAgg = aggs.some((a) => hasAny(aggText(a), g));
+      if (inAgg) continue;
+      // 集約にはなっていなくても、どれかの集約の不変条件で扱っていれば止めない
+      if (aggs.some((a) => arr(a.invariants).some((x) => hasAny(str(x), g)))) inInv.push(g[0]); else missing.push(g[0]);
+    }
+    if (inInv.length) I.push({ level: "info", msg: "要件に出てくる取引語のうち、集約ではなく不変条件で扱っているもの：" + inInv.join("、") + "。" });
+    if (missing.length) I.push({ level: "error", msg: "要件に出てくる取引のうち、どの集約にも入っていないもの：" + missing.join("、") + "。取引ごとに集約（または集約の中の実体）を作ってください。" });
+    else I.push({ level: "info", msg: "要件に出てくる取引は、すべてどれかの集約に入っています。" });
+    // 取消・支払いなどに ID があるか
+    const noId = [];
+    for (const g of ID_GROUPS) {
+      if (!hasAny(S.req, g)) continue;
+      // ID が要るのは取消・支払いという出来事（集約・エンティティ）。取消手数料のような値オブジェクトは対象にしない
+      const found = aggs.filter((a) => hasAny(str(a.name) + str(a.root), g)).concat(ents.filter((e) => str(e.kind) !== "値オブジェクト" && str(e.role) !== "ドメインサービス" && hasAny(e.name, g)));
+      if (!found.length) noId.push(g[0] + "（実体・集約がない）");
+      else for (const x of found) if (!str(x.id)) noId.push(str(x.name));
+    }
+    if (noId.length) I.push({ level: "error", msg: "取消・支払いなどに ID がありません：" + Array.from(new Set(noId)).join("、") + "。独立した実体として ID（id）を付けてください。" });
+    // 用語：用語集との食い違い、工程2の説明との意味のずれ
+    I.push(...termIssues(obj.terms, "工程3"));
+    const desc2 = new Map(step2Classes().filter((c) => str(c && c.name) && str(c.description)).map((c) => [norm(c.name), str(c.description)]));
+    const glMap3 = glossaryMap();
+    for (const t of obj.terms) {
+      const d2 = desc2.get(norm(t && t.term));
+      // 用語集に定義がある語は、用語集の定義を使う決まりなので、工程2の説明とは比べない（用語集との比べは termIssues で行う）
+      const g = glMap3.get(norm(t && t.term));
+      if (g && g.def && !NO_DEF_RE.test(g.def)) continue;
+      if (d2 && str(t.definition) && similarity(t.definition, d2) < 0.34) I.push({ level: "warn", msg: "ユビキタス言語「" + str(t.term) + "」の意味が、工程2の説明と違う可能性があります（工程2：「" + d2 + "」／工程3：「" + str(t.definition) + "」）。" });
+    }
+    const tWithoutDef = obj.terms.filter((t) => str(t && t.term) && !str(t.definition)).map((t) => str(t.term));
+    if (tWithoutDef.length) I.push({ level: "error", msg: "定義が空の用語があります：" + tWithoutDef.join("、") });
+  }
+  return I;
+}
+
+// ===================== 画面 =====================
+// 一括モードでは、入力 → 一括 → 結果 の3つの画面だけを使う（工程の画面は分割モードで開く）
+// 工程を「通過した」＝次へ進めて（✓）、その後に入力や前の工程が変わっていない
+function passed(id) { const st = S.steps[id]; return st.accepted && st.sig === stepInput(id).sig; }
+// その画面より前の工程が、すべて通過済みか（1つでも引っかかっていれば、それより後はすべて開けない）
+function allPassedBefore(view) {
+  const order = ["s1", "s15", "s2", "s3", "result"];
+  for (const id of order.slice(0, order.indexOf(view))) if (!passed(id)) return false;
+  return true;
+}
+function canOpen(view) {
+  if (view === "input") return true;
+  if (S.mode === "batch") { if (view === "batch") return true; if (view === "result") return allPassedBefore("result"); return false; }
+  if (view === "batch") return false;
+  return allPassedBefore(view);
+}
+function renderNav() {
+  const nav = $("nav"); nav.textContent = "";
+  const items = S.mode === "batch" ? [["input", "入力"], ["batch", "一括（工程1〜3）"], ["result", "結果"]]
+    : [["input", "入力"]].concat(STEPS.map((s) => [s.id, s.nav])).concat([["result", "結果"]]);
+  for (const [v, label] of items) {
+    const b = el("button", { type: "button", text: label, "aria-current": S.view === v ? "true" : "false", disabled: !canOpen(v), onclick: () => go(v) });
+    if ((S.steps[v] && passed(v)) || (v === "batch" && S.batch.accepted && allPassedBefore("result"))) b.className = "done";
+    nav.appendChild(b);
+  }
+}
+function go(view) {
+  if (syncInputs()) { const m = $("m-input"); m.textContent = CLEARED_MSG; m.className = "msg warn"; if (view !== "input") view = S.mode === "batch" ? "batch" : "s1"; }
+  if (!canOpen(view)) return;
+  S.view = view; save();
+  $("v-input").hidden = view !== "input";
+  $("v-step").hidden = !S.steps[view] && view !== "batch";
+  $("v-result").hidden = view !== "result";
+  if (view === "input") renderInput();
+  else if (view === "result") renderResult();
+  else if (view === "batch") renderBatch();
+  else renderStep(view);
+  renderNav();
+  window.scrollTo(0, 0);
+}
+
+// ---------- 入力画面 ----------
+function renderInput() {
+  $("f-title").value = S.title;
+  showLoaded("req"); showLoaded("gl");
+  showGlossaryCheck(); showMode(); renderTemplates();
+}
+// 読み込んだファイルの名前・大きさと中身（表示だけ。textContent で入れる）
+function showLoaded(key) {
+  const text = S[key], name = S[key + "Name"], n = $("n-" + key);
+  if (text.trim()) {
+    n.textContent = (name || "（ファイル名なし）") + "　" + text.length.toLocaleString() + " 文字・" + text.split(/\r?\n/).length + " 行";
+    n.className = "fname set";
+    $("t-" + key).textContent = text; $("p-" + key).hidden = false;
+  } else {
+    n.textContent = "まだ選んでいません"; n.className = "fname";
+    $("t-" + key).textContent = ""; $("p-" + key).hidden = true;
+  }
+}
+// 要件の最初の行から題材名を作る（例：「# レンタカー料金 要件（検証用）」→「レンタカー料金」）
+function guessTitle(text, fileName) {
+  const clean = (s) => str(s)
+    .replace(/^[#>*\-・●■□◆◇\s　]+/, "")
+    .replace(/[（(【\[][^）)】\]]*[）)】\]]/g, "")
+    .replace(/[\s　]*(の)?(要件定義書?|要件|要求仕様書?|要求|仕様書?|業務要件)[\s　]*$/, "")
+    .replace(/^(要件|要求|仕様)[\s　]*[:：][\s　]*/, "")
+    .replace(/[\s　]+/g, " ").trim();
+  for (const line of str(text).split(/\r?\n/).slice(0, 10)) {
+    const t = clean(line);
+    if (!t) continue;
+    // 文章（句点で終わる長い行）は題材名に向かないので、ファイル名を使う
+    if (t.length > 30 && /[。．.]/.test(t)) break;
+    return t.slice(0, 30);
+  }
+  const f = clean(str(fileName).replace(/\.[^.]+$/, "").replace(/[_\-](req|requirements?|要件)$/i, "").replace(/[_]+/g, " "));
+  return f.slice(0, 30);
+}
+// 要件・用語集を入力として設定する（テンプレートと upload.js の両方がここを通る）
+function setInput(key, text, name) {
+  S[key] = text; S[key + "Name"] = name || "";
+  if (key === "req") {
+    if (S.titleAuto || !S.title.trim()) { S.title = guessTitle(text, name); S.titleAuto = true; $("f-title").value = S.title; }
+    const m = $("m-req"); m.textContent = "要件を読み込みました。" + (S.titleAuto ? "題材名を「" + S.title + "」にしました（下の欄で直せます）。" : ""); m.className = "msg ok";
+  }
+  afterInput(key);
+}
+function afterInput(...keys) {
+  const cleared = syncInputs();
+  save(); for (const k of keys) showLoaded(k); if (keys.includes("gl")) showGlossaryCheck(); showMode(); renderNav(); renderTemplates();
+  if (cleared) { const mi = $("m-input"); mi.textContent = CLEARED_MSG; mi.className = "msg warn"; }
+}
+
+// ===================== テンプレート（無料版でも使える題材） =====================
+// 要件と業務用語集の文章は、元のファイルのまま（改行だけ LF にそろえる）
+const TEMPLATES = [
+{
+"id": "jr",
+"title": "JR新幹線料金",
+"req": "# JR新幹線料金 要件（検証用・再生成）\n\n出典：JR旅客営業規則の公開情報を、自分の言葉で書き直したもの。文章・コードの転載はしない。\n\n## 料金の組み立て\n\n1. 旅客運賃は、乗車区間の営業キロで決まる。区間が長いほど高くなる。\n2. 新幹線に乗る場合は、旅客運賃に特急料金を加える。\n3. 特急料金は、指定席・自由席・立席で金額が違う。指定席は座席を指定して発売し、自由席は座席の使用を条件としない。\n4. 繁忙期は指定席特急料金に加算し、閑散期は差し引く。期間は暦で決まる。\n5. 往復割引：往復の乗車券を買うと、片道の営業キロが一定以上で運賃が1割引になる。\n6. 団体割引：一定人数以上の団体は、運賃と料金が割引になる。人数と時期で割引率が変わる。\n7. 子ども料金は、大人の半額。端数は切り捨てる。\n8. 学割は、指定された学校の学生が割引証を使うと運賃が2割引になる。特急料金は割引にならない。\n\n## 券の種類と発売\n\n9. 乗車券類は、乗車券、急行券、特別車両券、寝台券、コンパートメント券、座席指定券。\n10. 指定券は、乗車日と乗車列車を指定して発売する。発売は乗車日の1か月前の午前10時から。\n11. 未指定特急券は、乗車日・有効区間・列車群を指定し、座席の使用を条件としないで発売する。\n12. 座席指定券は、指定席の座席を1席ずつ割り当てる。同じ座席を二重に売ってはならない。\n\n## 変更と払いもどし\n\n13. 指定券の変更は、発売箇所で1回だけできる。変更後の列車に空席がある場合に限る。\n14. 払いもどしは、乗車日の2日前までは手数料を引いて戻す。前日と当日は手数料が高くなる。\n15. 列車が運休した場合、運賃と料金を全額払いもどす。\n16. 遅延で到着が2時間以上遅れた場合、特急料金を払いもどす。\n\n## 有効期間\n\n17. 乗車券の有効期間は、営業キロで決まる。距離が長いほど日数が増える。\n18. 有効期間を過ぎた券では乗車できない。途中下車は、有効期間内で、決められた駅でできる。\n",
+"reqName": "JR新幹線料金-要件.md",
+"gl": "# JR新幹線料金 業務用語集（検証用・再生成）\n\n出典：東日本旅客鉄道株式会社 旅客営業規則 第3条（用語の意義）、第65条（旅客運賃・料金の種類）。\n定義は出典にあるものだけを書く。出典に定義がない語は「出典に定義なし」と書く。階層図は付けない。\n\n- 乗車券類：乗車券、急行券、特別車両券、寝台券、コンパートメント券、座席指定券。\n- 指定券：乗車日と乗車列車を指定して発売する急行券、特別車両券、寝台券、コンパートメント券、座席指定券。\n- 未指定特急券：指定急行券のうち、乗車日・有効区間・列車群を指定し、座席の使用を条件としないで発売する特別急行券。\n- 急行列車：特別急行列車と普通急行列車。\n- 特別車両：旅客車のうち、特別な設備をした座席車であって、表示をしたもの。\n- 旅客運賃：出典に定義なし（種類として第65条に挙がる）。\n- 急行料金：特別急行料金と普通急行料金。特別急行料金には指定席・立席・自由席・特定特急料金がある。\n- 特別車両料金：出典に定義なし（種類として第65条に挙がる）。\n- 寝台料金：出典に定義なし（種類として第65条に挙がる）。\n- コンパートメント料金：出典に定義なし（種類として第65条に挙がる）。\n- 座席指定料金：出典に定義なし（種類として第65条に挙がる）。\n- 営業キロ：出典に定義なし。\n- 有効期間：出典に定義なし。\n",
+"glName": "JR新幹線料金-業務用語集.md"
+},
+{
+"id": "ec",
+"title": "EC書店",
+"req": "# EC書店 要件\n\n出典：ShelfSpace（https://github.com/singhtanishq/shelfspace、MIT License）のREADMEに書かれた業務の決まりを、自分の言葉で書き直したもの。出典の画面構成・モジュール構成・分類見出しは入れていない。並びは客の買い物の流れ順。\n\n## 買い物の流れ\n\n1. 客は本を検索・絞り込みできる。絞り込みはカテゴリ、著者、価格帯、評価、在庫の有無。並び替えは人気、新着、価格、評価、タイトル。\n2. 本には定価と販売価格があり、割引率が表示される。本の詳細には在庫状況が出る。\n3. 客は本をカートに入れる。カートは在庫をその場で確かめる。ログインしていない客のカートは端末に保持され、ログイン時にアカウントのカートへ合体する。合体時は数量を合算し、在庫を再確認する。\n4. 客はほしい物リストに本を保存し、後でカートへ移せる。\n5. カートでクーポンコードを使える。クーポンは割合割引か金額割引で、最低注文額、割引上限、使用回数上限、有効期限を持つ。割引額は上限を超えない。\n6. 送料は設定金額で、注文額がしきい値以上なら送料無料。税率は店舗設定で決まる。\n7. 注文確定時は、在庫を固定して再確認し、合計を再計算して、注文を一括で書き込む。在庫を超えて売ることはない。\n8. 支払い方法は代金引換、カード、UPI。代金引換は配達時に回収する。\n9. 注文：注文番号で1件ずつ区別する。1件の注文は、客、明細（本と数量と価格）、クーポン割引、送料、税、合計、配送先住所、支払い方法と支払い状態、注文状態を持つ。\n\n## 注文の進み方と取消\n\n10. 注文状態は pending → confirmed → processing → shipped → out for delivery → delivered の順に進む。許される遷移だけが選べる。\n11. 客が取消できるのは pending から processing の間だけ。取消すると在庫が戻り、返金される。\n12. 状態が変わるたびに注文履歴に記録され、客へ通知が届く。\n13. 注文ごとに請求書（PDF）を出せる。\n\n## 返品と交換\n\n14. 客が返品・交換を申し込めるのは delivered の後で、返品可能期間（設定値、例：14日）の中だけ。\n15. 返品・交換の申込みには、対象の注文、理由、希望（返金か交換か）が付く。申込み番号で1件ずつ区別する。\n16. 店は申込みを承認・却下・完了できる。返品が完了すると在庫が戻り、返金が精算される。交換が完了すると新しい本が発送される。\n17. 返品の状態が変わるたびに客へ通知が届く。\n\n## 店側の決まり\n\n18. 本はカテゴリ、著者、出版社を持つ。注文から参照されている本・カテゴリ等は削除できず、アーカイブする。\n19. 在庫は本ごとに、保管数、引当数、販売可能数を持つ。注文、取消、返品、手動調整のたびに、在庫の増減・理由・残高が台帳に記録される。\n20. 在庫がしきい値を下回ると低在庫として知らせる。\n21. レビューは購入済みの客だけが書ける。レビューの評価は本の平均評価に反映される。店はレビューを表示・非表示でき、平均は自動で更新される。\n22. 客は住所を複数保存でき、既定の住所を1つ決められる。注文確定時は既定の住所が選ばれている。\n23. 利用者には客と管理者の役割がある。管理者は利用者を無効化・再有効化できる。\n24. 店舗設定として、税率、送料、送料無料しきい値、返品可能期間、低在庫しきい値を変えられる。\n25. 管理者の操作はすべて監査ログに記録される（本の作成・更新・アーカイブ、カテゴリ変更、返品の判断、注文状態の遷移など）。\n",
+"reqName": "EC書店-要件.md",
+"gl": "# EC書店 業務用語集\n\n出典：ShelfSpace（MIT License）のREADME。定義は出典に書かれている内容だけを書き、出典に定義がない語は「出典に定義なし」とする。階層図は作らない（出典に階層の定義がないため）。\n\n| 用語 | 出典にある意味 |\n|---|---|\n| 本 | 販売する商品。カテゴリ、著者、出版社、ISBN、定価と販売価格、在庫を持つ |\n| カテゴリ | 本の分類。説明文を持つ |\n| 著者 | 出典に定義なし（本の属性として出てくる） |\n| 出版社 | 出典に定義なし（本の属性として出てくる） |\n| カート | 客が選んだ本と数量の集まり。在庫をその場で確かめる。未ログイン時は端末に保持され、ログイン時にアカウントのカートへ合体する |\n| ほしい物リスト | 客が保存した本の一覧。後でカートへ移せる |\n| クーポン | 割合割引か金額割引のコード。最低注文額、割引上限、使用回数上限、有効期限を持つ |\n| 注文 | 注文番号で区別される1件の買い物。明細、割引、送料、税、合計、配送先、支払い、状態を持つ |\n| 明細 | 注文の中の本と数量と価格の行（出典の line items） |\n| 注文状態 | pending → confirmed → processing → shipped → out for delivery → delivered の6段階 |\n| 取消 | 客が pending から processing の間に注文を取りやめること。在庫が戻り、返金される |\n| 返品 | delivered の後、返品可能期間の中に客が申し込むこと。完了すると在庫が戻り、返金が精算される |\n| 交換 | 返品の代わりに新しい本を発送すること |\n| 返品可能期間 | 返品を受け付ける日数。店舗設定で変えられる（例：14日） |\n| 在庫 | 本ごとの保管数、引当数、販売可能数 |\n| 引当数 | 注文のために確保されている数量（出典の reserved quantities） |\n| 在庫台帳 | 在庫の増減・理由・残高の記録。注文、取消、返品、手動調整のたびに書かれる |\n| 送料無料しきい値 | この注文額以上で送料が無料になる金額。店舗設定で変えられる |\n| 代金引換 | 配達時に代金を回収する支払い方法 |\n| レビュー | 購入済みの客だけが書ける評価。本の平均評価に反映される |\n| アーカイブ | 注文から参照されている本などを削除せずに引退させること |\n| 監査ログ | 管理者の操作すべての記録 |\n| 客 | 買い物をする利用者 |\n| 管理者 | 店側の操作をする利用者 |\n",
+"glName": "EC書店-業務用語集.md"
+},
+{
+"id": "rental",
+"title": "レンタカー料金",
+"req": "# レンタカー料金 要件（検証用）\n\n出典：大手レンタカー会社の公開料金・貸渡約款の一般的な決まりを、自分の言葉で書き直したもの。金額は会社・車種で変わるため、決まりの形を中心に書く。\n\n## 予約\n\n1. 予約は、出発店舗・返却店舗・出発日時・返却日時・車両クラスを指定して申し込む。\n2. 予約は、店舗が承諾した時点で成立する。\n3. 予約時間から1時間以上連絡なく来店しない場合、取消として扱うことがある。\n4. 予約を取り消すと、時期で取消手数料が変わる。乗車日の7日前まで無料、6日前から3日前は予定基本料金の20％、2日前と前日は30％、当日は50％。\n5. 予約した車両を貸せない場合、代替車両を用意する。代替を希望しない場合、取消手数料なしで取り消せる。\n\n## 料金の組み立て\n\n6. 基本料金は、車両クラスと借りている時間で決まる。6時間まで、12時間まで、24時間まで、以後1日ごと。\n7. 返却が遅れると、1時間ごとの超過料金がかかる。承諾なく遅れた場合、超過料金に加えて違約料がかかることがある。\n8. 料金は原則として出発時に前払いする。延長や超過で増えた分は返却時に精算する。\n9. 借りた店舗と違う店舗に返す乗り捨ては、事前申し込みが必要で、店舗間の距離で手数料が決まる。近い場合は無料のこともある。地域をまたぐ乗り捨てができない場合がある。\n\n## オプション・補償\n\n10. 免責補償は任意加入で、24時間ごとに料金がかかる。加入すると事故時の免責額が免除される。加入は出発前だけで、貸渡し後の加入・解約はできない。\n11. 免責補償に入らない場合、事故時に免責額（対物・車両それぞれ上限あり）を負担する。\n12. 事故や故障で車が使えなくなった場合、免責額とは別に、営業できない期間の補償（NOC）がかかる。自走して返せた場合と返せなかった場合で金額が違う。\n13. チャイルドシートなどのオプションは、1回ごと、または24時間ごとに料金がかかる。4WD指定も追加料金。\n14. 運転者は事前に登録し、全員の運転免許証を確認する。登録していない人は運転できない。\n\n## 貸渡しと返却\n\n15. 出発時に運転免許証を確認し、貸渡契約書に署名して料金を前払いする。\n16. 返却時は燃料を満タンにして返す。不足分は走行距離から換算して精算する。\n17. 延長は返却期限前に店舗の承諾がいる。承諾なく返却が遅れ、連絡も取れない場合、契約を解除して車両の返還を求める。\n18. 事故が起きたら、警察と店舗へ連絡する。補償の対象外になる使い方（無断延長、登録外の運転者、飲酒など）では補償が効かない。\n",
+"reqName": "レンタカー料金-要件.md",
+"gl": "# レンタカー料金 業務用語集（検証用）\n\n出典にある意味だけを書く。出典に定義がないものは「出典に定義なし」と書く。\n\n- 車両クラス：車の大きさ・種類の区分。基本料金はクラスで決まる。\n- 基本料金：車両クラスと借りている時間で決まる料金。\n- 超過料金：返却が遅れたときの時間ごとの追加料金。\n- 取消手数料：予約を取り消したときにかかる金額。時期で割合が変わる。\n- 乗り捨て：借りた店舗と違う店舗に返すこと。距離で手数料が決まる。\n- 免責補償：任意加入で、事故時の免責額を免除する制度。24時間ごとに料金。\n- 免責額：事故時に借りた人が負担する上限額。対物と車両で別。\n- NOC（ノンオペレーションチャージ）：事故・故障で車が営業できない期間の補償。\n- オプション：チャイルドシート、4WD指定などの追加サービス。\n- 貸渡契約：出発時に結ぶ、車を貸す契約。\n- 代替車両：予約車両を貸せないときに用意する別の車。\n- 登録運転者：事前に登録し免許証を確認した運転者。\n",
+"glName": "レンタカー料金-業務用語集.md"
+}
+];
+function templateOf() { return TEMPLATES.find((t) => t.req === S.req && t.gl === S.gl) || null; }
+function renderTemplates() {
+  const box = $("tpl-box"); box.textContent = "";
+  const cur = templateOf();
+  for (const t of TEMPLATES) box.appendChild(el("button", { class: "btn sub small", type: "button", text: t.title, "aria-pressed": cur === t ? "true" : "false", onclick: () => pickTemplate(t) }));
+}
+function pickTemplate(t) {
+  if (templateOf() === t) return;
+  const apply = () => {
+    S.req = t.req; S.reqName = t.reqName; S.gl = t.gl; S.glName = t.glName; S.title = t.title; S.titleAuto = true; $("f-title").value = S.title;
+    $("m-req").textContent = ""; $("m-req").className = "msg";
+    const m = $("m-tpl"); m.textContent = "テンプレート「" + t.title + "」の要件と業務用語集を読み込みました。題材名も「" + t.title + "」にしました。下の「工程1へ進む」で始められます。"; m.className = "msg ok";
+    afterInput("req", "gl");
+  };
+  if (hasResults()) askInline("テンプレート「" + t.title + "」に切り替えると、今の題材の各工程の結果は消えます（先にファイルに書き出しておくと、あとで戻せます）。切り替えますか？", "切り替える", apply, $("ask-tpl")); else apply();
+}
+
+// ===================== 自分のファイルの読み込み（正式版：upload.js） =====================
+// 受け口は window.dddMakerUpload.register の1つだけ。upload.js がこれを呼んで処理を登録する。
+// upload.js がない・壊れている・バージョンが合わないときは、テンプレートだけで動く
+const UPLOAD_RANGE = { min: [1, 0, 0], maxMajor: 1 }; // 対応する upload.js：v1.0.0 以上 v2 未満
+const UP = { state: "loading", version: "" };
+const UP_FOLDER = "正式版（有料版）をお持ちの場合は、upload.js がこの HTML ファイルと同じフォルダにあるか確認してください。";
+function upVersionOk(v) {
+  const m = /^(\d+)\.(\d+)\.(\d+)$/.exec(str(v)); if (!m) return false;
+  const n = [+m[1], +m[2], +m[3]];
+  if (n[0] > UPLOAD_RANGE.maxMajor) return false;
+  for (let i = 0; i < 3; i++) { if (n[i] > UPLOAD_RANGE.min[i]) return true; if (n[i] < UPLOAD_RANGE.min[i]) return false; }
+  return true;
+}
+function upNote(text) { const box = $("up-box"); box.textContent = ""; box.appendChild(el("p", { class: "hint upnote", text })); }
+function upFail(state, text) { UP.state = state; upNote(text); }
+window.dddMakerUpload = Object.freeze({
+  register(plugin) {
+    if (UP.state === "ok") return false;
+    try {
+      if (!plugin || typeof plugin.mount !== "function") { upFail("broken", "upload.js を読み込めましたが、中身が正しくないため、自分のファイルは使えません。テンプレートは使えます。" + UP_FOLDER.replace("upload.js が", "本体と同じ zip に入っていた upload.js が")); return false; }
+      UP.version = str(plugin.version);
+      if (!upVersionOk(plugin.version)) { upFail("version", "upload.js のバージョン（" + (UP.version ? "v" + UP.version : "不明") + "）がこの本体（" + APP_VERSION + "）に合わないため、自分のファイルは使えません。対応しているのは upload.js v" + UPLOAD_RANGE.min.join(".") + "〜v" + UPLOAD_RANGE.maxMajor + ".x です。本体と同じ zip に入っていた upload.js を使ってください。テンプレートは使えます。"); return false; }
+      const box = $("up-box"); box.textContent = "";
+      plugin.mount({ root: box, setInput, message(key, text, kind) { const m = $(key === "req" ? "m-req" : "gl-check"); m.textContent = str(text); m.className = "msg" + (kind ? " " + kind : ""); }, appVersion: APP_VERSION });
+      UP.state = "ok"; return true;
+    } catch (e) {
+      upFail("broken", "upload.js の読み込み中に問題が起きたため、自分のファイルは使えません。テンプレートは使えます。" + UP_FOLDER);
+      return false;
+    }
+  },
+});
+// ページにファイルを落としても、ブラウザがファイルを開いてページを離れないようにする（読み込み欄の .drop は upload.js が扱う）
+for (const ev of ["dragover", "drop"]) window.addEventListener(ev, (e) => { if (!e.target.closest || !e.target.closest(".drop")) e.preventDefault(); });
+function loadUpload() {
+  const sc = document.createElement("script");
+  sc.src = "upload.js";
+  sc.onload = () => { if (UP.state === "loading") upFail("broken", "upload.js を読み込めましたが、壊れているか古いため、自分のファイルは使えません。テンプレートは使えます。" + UP_FOLDER.replace("upload.js が", "本体と同じ zip に入っていた upload.js が")); };
+  sc.onerror = () => { if (UP.state === "loading") upFail("none", "自分の要件ファイルを使うには正式版（有料版）が必要です。この版では、上のテンプレートから選んで試せます。" + UP_FOLDER); };
+  document.head.appendChild(sc);
+}
+function showGlossaryCheck() {
+  const gl = parseGlossary(S.gl), m = $("gl-check");
+  if (!S.gl.trim()) { m.textContent = ""; m.className = "msg"; return; }
+  const empty = gl.filter((g) => !g.def).map((g) => g.term);
+  m.textContent = "用語集から " + gl.length + " 語を読み取りました。" + (empty.length ? " 定義が空の用語：" + empty.join("、") + "（ファイルに定義を書き足して、選び直してください）" : "");
+  m.className = "msg " + (empty.length ? "err" : "ok");
+}
+// 題材名を自分で直したら、あとで要件を読み直しても上書きしない（空にしたら自動に戻す）
+$("f-title").addEventListener("input", () => { S.title = $("f-title").value; S.titleAuto = !S.title.trim(); save(); renderNav(); });
+// 題材名を直し終えたら（欄を離れたとき）、前の題材名で作った結果を消す
+$("f-title").addEventListener("change", () => { if (syncInputs()) { const m = $("m-input"); m.textContent = CLEARED_MSG; m.className = "msg warn"; } showMode(); renderNav(); });
+$("b-start").addEventListener("click", () => {
+  const r = stepInput("s1"), m = $("m-input");
+  if (!S.title.trim()) { m.textContent = "題材名を付けてください。"; m.className = "msg err"; return; }
+  if (!r.ok) { m.textContent = r.problems.join(" "); m.className = "msg err"; return; }
+  if (syncInputs()) { showMode(); renderNav(); m.textContent = CLEARED_MSG; m.className = "msg warn"; return; }
+  m.textContent = ""; go(S.mode === "batch" ? "batch" : nextSplitView());
+});
+// 分割モードで次に開く画面：まだ済んでいない最初の工程（全部済みなら結果画面）
+function nextSplitView() { const id = BATCH_ORDER.find((x) => !passed(x)); return id || "result"; }
+// 進め方（分割／一括）の切り替え。どちらの結果も工程ごとに保存するので、切り替えても作業は消えない
+function showMode() {
+  $("mode-split").checked = S.mode !== "batch"; $("mode-batch").checked = S.mode === "batch";
+  const nx = nextSplitView();
+  $("b-start").textContent = S.mode === "batch" ? "一括の画面へ進む" : nx === "s1" ? "工程1へ進む" : nx === "result" ? "結果画面へ進む" : "続き（" + STEPS.find((s) => s.id === nx).nav.split(" ")[0] + "）へ進む";
+}
+// 一括 → 分割の引き継ぎ：一括の貼り戻しを工程の順にチェックし、問題・確認のない工程は「済み」にする。
+// 問題・確認のある最初の工程で止め、そこから分割モードで続ける（その後ろの工程にも一括の結果を入れておく）
+function carryBatch() {
+  const r = parseJson(S.batch.paste);
+  const done = []; let stop = null;
+  for (const id of BATCH_ORDER) {
+    const st = S.steps[id], part = (r.obj && batchPart(r.obj, id)) || null;
+    if (stop) { if (part) { st.data = part; st.paste = JSON.stringify(part, null, 2); } st.accepted = false; continue; }
+    if (st.accepted && !part) { done.push(id); continue; }
+    const data = part || st.data;
+    if (!data) { stop = id; st.accepted = false; continue; }
+    st.data = data; st.paste = JSON.stringify(data, null, 2);
+    if (st.accepted && st.sig === stepInput(id).sig) { done.push(id); continue; } // 一括で「承知で進めた」工程などは、そのまま済みにしておく
+    const bad = check(id, data).filter((x) => x.level !== "info");
+    if (bad.length) { stop = id; st.accepted = false; continue; }
+    st.accepted = true; st.ignored = false; st.sig = stepInput(id).sig; done.push(id);
+  }
+  save();
+  return { done, stop };
+}
+function carryMessage(c) {
+  const nav = (id) => STEPS.find((s) => s.id === id).nav.split(" ")[0];
+  if (!c.done.length && c.stop === "s1" && !S.steps.s1.data) return "一括の結果がないので、工程1から始めます。";
+  return "一括の結果を引き継ぎました。" + (c.done.length ? c.done.map(nav).join("・") + " は済みにしました。" : "") +
+    (c.stop ? nav(c.stop) + " に問題・確認があるので、" + nav(c.stop) + " から分割モードで続けてください。" + (c.stop !== "s3" ? "その後ろの工程にも一括の結果を入れてあるので、チェックし直すだけで進めます。" : "") : "結果画面を開けます。");
+}
+for (const id of ["mode-split", "mode-batch"]) $(id).addEventListener("change", () => {
+  if (!$(id).checked) return;
+  const was = S.mode;
+  S.mode = $(id).value === "batch" ? "batch" : "split";
+  const m = $("m-mode"); m.textContent = ""; m.className = "msg";
+  // 一括 → 分割：一括の結果を工程ごとに引き継ぎ、問題のある工程から続けられるようにする
+  if (was === "batch" && S.mode === "split" && (S.batch.paste.trim() || BATCH_ORDER.some((x) => S.steps[x].data))) {
+    m.textContent = carryMessage(carryBatch()); m.className = "msg ok";
+  }
+  // 分割 → 一括：工程ごとに進めた結果があれば、結果画面はそのまま開ける
+  save(); showMode(); renderNav();
+});
+
+// ---------- 工程画面 ----------
+function copyText(text, msgEl) {
+  const done = () => { msgEl.textContent = "コピーしました。AIチャットに貼ってください。"; msgEl.className = "msg ok"; };
+  const fallback = () => {
+    const t = el("textarea", { style: "position:fixed;left:-9999px;top:0" }); t.value = text; document.body.appendChild(t); t.select();
+    let ok = false; try { ok = document.execCommand("copy"); } catch (e) {}
+    t.remove();
+    if (ok) done(); else { msgEl.textContent = "自動でコピーできませんでした。欄の中を長押し（右クリック）して全部選び、コピーしてください。"; msgEl.className = "msg err"; }
+  };
+  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done, fallback); else fallback();
+}
+
+function renderStep(id) {
+  const v = $("v-step"); v.textContent = "";
+  const def = STEPS.find((s) => s.id === id), st = S.steps[id], inp = stepInput(id);
+  v.appendChild(el("h2", { text: def.title }));
+  v.appendChild(el("p", { class: "io", text: PROMPT[id].io }));
+  if (st.accepted && st.sig && st.sig !== inp.sig) v.appendChild(el("p", { class: "stale", text: "前の工程（または入力）が変わりました。プロンプトをコピーし直してAIチャットに貼り、結果を貼り直してください。" }));
+
+  // 1. プロンプト
+  const c1 = el("div", { class: "card" });
+  c1.appendChild(el("h3", { text: "① プロンプトをコピーして、AIチャットに貼る", style: "margin-top:0" }));
+  if (!inp.ok) {
+    c1.appendChild(el("p", { class: "msg err", text: "このままではプロンプトを作れません：" }));
+    c1.appendChild(el("ul", { class: "issues" }, inp.problems.map((p) => el("li", { class: "error", text: p }))));
+  } else {
+    const prompt = buildPrompt(id);
+    const ta = el("textarea", { class: "prompt", readonly: true, "aria-label": "プロンプト" }); ta.value = prompt;
+    const m1 = el("div", { class: "msg" });
+    c1.appendChild(ta);
+    c1.appendChild(el("div", { class: "row" }, [el("button", { class: "btn", type: "button", text: "プロンプトをコピー", onclick: () => copyText(prompt, m1) }), el("span", { class: "hint", text: prompt.length.toLocaleString() + " 字" })]));
+    c1.appendChild(m1);
+  }
+  v.appendChild(c1);
+
+  // 2. 貼り戻し
+  const c2 = el("div", { class: "card" });
+  c2.appendChild(el("h3", { text: "② AIチャットの結果を貼り戻して、チェックする", style: "margin-top:0" }));
+  const pa = el("textarea", { class: "paste", "aria-label": "AIチャットの結果", placeholder: "AIチャットが返した JSON をそのまま貼ってください（```json の囲みや前置きが付いていても読めます）" });
+  pa.value = st.paste;
+  pa.addEventListener("input", () => { st.paste = pa.value; save(); });
+  const result = el("div");
+  const m2 = el("div", { class: "msg" });
+  // クリップボードの文字を欄に入れて、そのままチェックする（読んだ文字は欄に入れるだけで、実行はしない）
+  const pasteFromClipboard = () => {
+    const manual = (why) => { m2.textContent = why + "欄を長押し（右クリック）して「貼り付け」を選ぶか、Ctrl+V（Mac は ⌘+V）で貼ってください。"; m2.className = "msg err"; pa.focus(); };
+    if (!navigator.clipboard || !navigator.clipboard.readText) { manual("このブラウザでは、ボタンからの貼り付けが使えません。"); return; }
+    navigator.clipboard.readText().then((text) => {
+      if (!text.trim()) { manual("クリップボードが空です。AIチャットの答えをコピーしてから押してください。または、"); return; }
+      pa.value = text; st.paste = text; save();
+      m2.textContent = "貼り付けました（" + text.length.toLocaleString() + " 字）。"; m2.className = "msg ok";
+      if (inp.ok) runCheck(id, result);
+    }, () => manual("ブラウザが貼り付けを許可しませんでした。"));
+  };
+  c2.appendChild(el("div", { class: "row" }, [el("button", { class: "btn sub", type: "button", text: "AIの結果を貼り付ける", onclick: pasteFromClipboard }), el("span", { class: "hint", text: "AIチャットの答えをコピーしてから押してください" })]));
+  c2.appendChild(m2);
+  c2.appendChild(pa);
+  c2.appendChild(el("div", { class: "row" }, [el("button", { class: "btn", type: "button", text: "チェックする", disabled: !inp.ok, onclick: () => runCheck(id, result) })]));
+  c2.appendChild(result);
+  v.appendChild(c2);
+  if (st.paste.trim() && inp.ok) runCheck(id, result, true);
+}
+
+// チェック結果の見出し：問題（直さないと進めない）／確認（エラーではない候補）／問題なし
+function issueHead(issues) {
+  const n = (lv) => issues.filter((x) => x.level === lv).length, e = n("error"), w = n("warn"), i = n("info");
+  const text = "問題 " + e + " 件・確認 " + w + " 件・問題なし " + i + " 件" + (e ? "。問題は直してください。" : w ? "。確認はエラーではありません。中身を見て、問題でなければそのままで構いません。" : "。");
+  return el("p", { class: "msg " + (e ? "err" : w ? "warn" : "ok"), text });
+}
+// チェック結果の一覧。確認には「別の概念として扱う」などのボタン、確認済みには取り消しのボタンを付ける
+function issueList(issues, step, rerender) {
+  return el("ul", { class: "issues" }, issues.map((x) => {
+    const li = el("li", { class: x.level, text: x.msg });
+    if (x.level === "warn" && x.ack) li.appendChild(el("div", { class: "ackrow" }, [el("button", { class: "btn sub", type: "button", text: x.ack.label, onclick: () => { S.acks[x.ack.key] = { label: x.ack.label, what: x.short || x.msg.slice(0, 200), step: step || "", at: new Date().toISOString() }; save(); rerender(); } })]));
+    if (x.acked) li.appendChild(el("div", { class: "ackrow" }, [el("button", { class: "btn sub", type: "button", text: "確認済みを取り消す", onclick: () => { delete S.acks[x.acked]; save(); rerender(); } })]));
+    return li;
+  }));
+}
+// 確認の見方：問題でない例と、問題になる例
+function howToRead() {
+  const li = (t) => el("li", { text: t });
+  return el("details", { class: "howto" }, [el("summary", { text: "確認の見方（問題でない例・問題になる例）" }),
+    el("p", { text: "機械のチェックは意味までは判定できません。「確認」は候補を挙げているだけで、採るかどうかは自分で決めます。" }),
+    el("strong", { text: "問題でない例（そのままで構いません）" }),
+    el("ul", null, [
+      li("用語集にない語だが、要件や前の工程で別の概念として定義されている（例：低在庫は在庫とは別、未ログインのカートはカートとは別）"),
+      li("用語集にない語だが、要件か工程2のモデルに出ている（例：店舗設定、支払い方法、注文履歴、請求書、通知）"),
+      li("種類が区分の値で、下位クラスがない（例：カード／UPI、割合割引／金額割引）。固有の決まりがない種類は区分の値で構いません"),
+      li("下位クラスの属性が空だが、その下位だけの決まりが書かれている（例：自由席特急料金＝座席の使用を条件としない）"),
+      li("値オブジェクトが箱にならず、使う側の属性になっている（例：営業キロ、配送先住所、金額）"),
+      li("状態が取引・変動するものにだけあり、リソースに状態がない（例：注文に状態があり、本・カテゴリに状態がない）"),
+      li("別のドメインのものを、ID の参照だけで指している（例：明細が本を ID で参照する）"),
+    ]),
+    el("strong", { text: "問題になる例（直してください）" }),
+    el("ul", null, [
+      li("要件にも前の工程にもない語が工程3だけに出て、用語集の語と表記が近い（例：「在庫数」。用語集は「在庫」）"),
+      li("固有の決まりがある種類が区分の値に潰れている（例：返品と交換を区分の値だけにして、完了時の決まりの違いが消えている）"),
+      li("下位クラスの属性も決まりも空である"),
+    ]),
+  ]);
+}
+function runCheck(id, box, quiet) {
+  const st = S.steps[id]; box.textContent = "";
+  const r = parseJson(st.paste);
+  let issues = [];
+  if (!r.obj) { issues = [{ level: "error", msg: r.error }]; st.data = null; }
+  else { st.data = r.obj; issues = (r.notes || []).map((n) => ({ level: "warn", msg: n })).concat(check(id, r.obj)); }
+  const bad = issues.filter((x) => x.level !== "info");
+  const nErr = issues.filter((x) => x.level === "error").length, nWarn = issues.filter((x) => x.level === "warn").length;
+  box.appendChild(el("h3", { text: "チェック結果" }));
+  box.appendChild(issueHead(issues));
+  if (nWarn || issues.some((x) => x.level === "info")) box.appendChild(howToRead());
+  box.appendChild(issueList(issues, id, () => runCheck(id, box, true)));
+  if (r.obj) box.appendChild(summaryOf(id, r.obj));
+
+  // 直し依頼
+  if (bad.length && r.obj !== undefined) {
+    const fix = buildFixPrompt(id, bad);
+    const mf = el("div", { class: "msg" });
+    const ft = el("textarea", { class: "prompt", readonly: true, "aria-label": "直し依頼のプロンプト" }); ft.value = fix;
+    box.appendChild(el("h3", { text: "直しを頼むプロンプト" }));
+    box.appendChild(el("p", { class: "hint", text: "これをAIチャットに貼ると、上の問題を直した結果が返ってきます。返ってきたものを貼り戻し欄に貼り直して、もう一度チェックしてください。" }));
+    box.appendChild(ft);
+    box.appendChild(el("div", { class: "row" }, [el("button", { class: "btn sub", type: "button", text: "直し依頼をコピー", onclick: () => copyText(fix, mf) })]));
+    box.appendChild(mf);
+  }
+
+  // 次へ
+  const next = { s1: "s15", s15: "s2", s2: "s3", s3: "result" }[id];
+  const nextLabel = next === "result" ? "結果画面へ進む" : "次の工程へ進む";
+  const nb = el("button", { class: "btn", type: "button", text: nextLabel });
+  const cb = el("input", { type: "checkbox", id: "ign-" + id });
+  if (st.ignored) cb.checked = true;
+  if (!r.obj) { nb.disabled = true; }
+  else if (bad.length) {
+    nb.disabled = !cb.checked;
+    cb.addEventListener("change", () => { nb.disabled = !cb.checked; });
+    box.appendChild(el("label", { class: "ignore", for: "ign-" + id }, [cb, el("span", { text: "問題・確認を承知のうえで、このまま次へ進む（直さずに進めると、後の工程の結果に影響することがあります）" })]));
+  }
+  nb.addEventListener("click", () => {
+    st.accepted = true; st.ignored = bad.length > 0; st.sig = stepInput(id).sig; save(); go(next);
+  });
+  box.appendChild(el("div", { class: "row" }, [nb]));
+  // 引っかかったら、この工程とそれより後の工程の✓を外す（後の工程の貼り戻しは残すので、通過し直したら1つずつチェックして進める）
+  if (!r.obj || (bad.length && !quiet)) { for (const x of BATCH_ORDER.slice(BATCH_ORDER.indexOf(id))) { S.steps[x].accepted = false; S.steps[x].ignored = false; } S.batch.accepted = false; }
+  save(); renderNav();
+  if (!quiet) box.scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
+// ---------- 一括画面 ----------
+// クリップボードの文字を欄に入れる（読んだ文字は欄に入れるだけで、実行はしない）
+function clipboardInto(pa, msg, onText) {
+  const manual = (why) => { msg.textContent = why + "欄を長押し（右クリック）して「貼り付け」を選ぶか、Ctrl+V（Mac は ⌘+V）で貼ってください。"; msg.className = "msg err"; pa.focus(); };
+  if (!navigator.clipboard || !navigator.clipboard.readText) { manual("このブラウザでは、ボタンからの貼り付けが使えません。"); return; }
+  navigator.clipboard.readText().then((text) => {
+    if (!text.trim()) { manual("クリップボードが空です。AIチャットの答えをコピーしてから押してください。または、"); return; }
+    pa.value = text; msg.textContent = "貼り付けました（" + text.length.toLocaleString() + " 字）。"; msg.className = "msg ok";
+    onText(text);
+  }, () => manual("ブラウザが貼り付けを許可しませんでした。"));
+}
+function renderBatch() {
+  const v = $("v-step"); v.textContent = "";
+  const inp = stepInput("s1");
+  v.appendChild(el("h2", { text: "一括（工程1〜3）" }));
+  v.appendChild(el("p", { class: "io", text: BATCH_IO }));
+  if (S.batch.accepted && S.batch.sig && S.batch.sig !== inp.sig) v.appendChild(el("p", { class: "stale", text: "入力（要件・用語集）が変わりました。プロンプトをコピーし直してAIチャットに貼り、結果を貼り戻してください。" }));
+
+  const c1 = el("div", { class: "card" });
+  c1.appendChild(el("h3", { text: "① プロンプトをコピーして、AIチャットに貼る", style: "margin-top:0" }));
+  if (!inp.ok) {
+    c1.appendChild(el("p", { class: "msg err", text: "このままではプロンプトを作れません：" }));
+    c1.appendChild(el("ul", { class: "issues" }, inp.problems.map((p) => el("li", { class: "error", text: p }))));
+  } else {
+    const prompt = buildBatchPrompt();
+    const ta = el("textarea", { class: "prompt", readonly: true, "aria-label": "一括のプロンプト" }); ta.value = prompt;
+    const m1 = el("div", { class: "msg" });
+    c1.appendChild(ta);
+    c1.appendChild(el("div", { class: "row" }, [el("button", { class: "btn", type: "button", text: "プロンプトをコピー", onclick: () => copyText(prompt, m1) }), el("span", { class: "hint", text: prompt.length.toLocaleString() + " 字" })]));
+    c1.appendChild(el("p", { class: "hint", text: "答えが長くなるため、途中で切れることがあります。切れたときは、AIチャットに「続きを出して」と頼み、続きもつなげて貼ってください。" }));
+    c1.appendChild(m1);
+  }
+  v.appendChild(c1);
+
+  const c2 = el("div", { class: "card" });
+  c2.appendChild(el("h3", { text: "② AIチャットの結果を貼り戻して、チェックする", style: "margin-top:0" }));
+  const pa = el("textarea", { class: "paste", "aria-label": "AIチャットの結果（一括）", placeholder: "AIチャットが返した JSON（s1・s15・s2・s3 の4つが入ったもの）をそのまま貼ってください" });
+  pa.value = S.batch.paste;
+  pa.addEventListener("input", () => { S.batch.paste = pa.value; save(); });
+  const result = el("div"), m2 = el("div", { class: "msg" });
+  c2.appendChild(el("div", { class: "row" }, [el("button", { class: "btn sub", type: "button", text: "AIの結果を貼り付ける", onclick: () => clipboardInto(pa, m2, (t) => { S.batch.paste = t; save(); if (inp.ok) runBatchCheck(result); }) }), el("span", { class: "hint", text: "AIチャットの答えをコピーしてから押してください" })]));
+  c2.appendChild(m2);
+  c2.appendChild(pa);
+  c2.appendChild(el("div", { class: "row" }, [el("button", { class: "btn", type: "button", text: "チェックする", disabled: !inp.ok, onclick: () => runBatchCheck(result) })]));
+  c2.appendChild(result);
+  v.appendChild(c2);
+  if (S.batch.paste.trim() && inp.ok) runBatchCheck(result, true);
+}
+// 一括の貼り戻しを工程ごとに分けて、工程の順にチェックする（後の工程のチェックは前の工程の結果を使う）
+function runBatchCheck(box, quiet) {
+  box.textContent = "";
+  const r = parseJson(S.batch.paste);
+  const groups = [];
+  let general = [];
+  if (!r.obj) general = [{ level: "error", msg: r.error }];
+  else {
+    general = (r.notes || []).map((n) => ({ level: "warn", msg: n }));
+    for (const id of BATCH_ORDER) {
+      const def = STEPS.find((s) => s.id === id), st = S.steps[id], part = batchPart(r.obj, id);
+      let issues;
+      if (!part) { st.data = null; issues = [{ level: "error", msg: def.nav + "の結果（キー \"" + id + "\"）がありません。4つの工程の結果を、どれも省かずに出すよう頼んでください。" }]; }
+      else { st.data = part; st.paste = JSON.stringify(part, null, 2); issues = check(id, part); }
+      if (!quiet || !part) st.accepted = false; // 画面を開き直しただけ（quiet）のときは、進めた状態を残す
+      groups.push({ id, def, part, issues });
+    }
+  }
+  const all = general.concat(...groups.map((g) => g.issues.map((x) => Object.assign({ step: g.def.nav }, x))));
+  const bad = all.filter((x) => x.level !== "info");
+  const nErr = all.filter((x) => x.level === "error").length, nWarn = all.filter((x) => x.level === "warn").length;
+  box.appendChild(el("h3", { text: "チェック結果" }));
+  box.appendChild(issueHead(all));
+  if (nWarn || all.some((x) => x.level === "info")) box.appendChild(howToRead());
+  const again = () => runBatchCheck(box, true);
+  if (general.length) box.appendChild(issueList(general, "", again));
+  for (const g of groups) {
+    const e = g.issues.filter((x) => x.level === "error").length, w = g.issues.filter((x) => x.level === "warn").length, i = g.issues.filter((x) => x.level === "info").length;
+    box.appendChild(el("h4", { class: "bstep", text: g.def.title + "　問題 " + e + "・確認 " + w + "・問題なし " + i }));
+    if (g.issues.length) box.appendChild(issueList(g.issues, g.id, again));
+    if (g.part) box.appendChild(el("details", null, [el("summary", { text: "読み取った内容を見る" }), summaryOf(g.id, g.part)]));
+  }
+  // 直し依頼（全部の工程の問題をまとめて1つ）
+  if (bad.length && r.obj) {
+    const fix = buildBatchFixPrompt(bad);
+    const mf = el("div", { class: "msg" });
+    const ft = el("textarea", { class: "prompt", readonly: true, "aria-label": "直し依頼のプロンプト（一括）" }); ft.value = fix;
+    box.appendChild(el("h3", { text: "直しを頼むプロンプト" }));
+    box.appendChild(el("p", { class: "hint", text: "全部の工程の問題をまとめて1つにしています。AIチャットに貼ると、直した4つの結果が返ってきます。それを貼り戻して、もう一度チェックしてください。" }));
+    box.appendChild(ft);
+    box.appendChild(el("div", { class: "row" }, [el("button", { class: "btn sub", type: "button", text: "直し依頼をコピー", onclick: () => copyText(fix, mf) }), el("span", { class: "hint", text: fix.length.toLocaleString() + " 字" })]));
+    box.appendChild(mf);
+    // 途中から分割モードへ：問題のない工程は済みにして、問題のある工程だけを工程ごとにやり取りする
+    box.appendChild(el("p", { class: "hint", text: "直し依頼が長いときや、1つの工程だけ直したいときは、分割モードに切り替えられます。問題のない工程は済みにして、問題のある工程から続けます。" }));
+    box.appendChild(el("div", { class: "row" }, [el("button", { class: "btn sub", type: "button", text: "分割モードに切り替えて、問題のある工程から続ける", onclick: () => {
+      S.mode = "split"; const c = carryBatch(); save(); go(c.stop || "result");
+      const v = $(c.stop ? "v-step" : "v-result"); v.insertBefore(el("p", { class: "msg ok", text: carryMessage(c) }), v.children[1] || null);
+    } })]));
+  }
+  // 結果画面へ
+  const complete = !!r.obj && groups.every((g) => g.part);
+  const nb = el("button", { class: "btn", type: "button", text: "結果画面へ進む" });
+  const cb = el("input", { type: "checkbox", id: "ign-batch" });
+  if (S.batch.ignored) cb.checked = true;
+  if (!complete) nb.disabled = true;
+  else if (bad.length) {
+    nb.disabled = !cb.checked;
+    cb.addEventListener("change", () => { nb.disabled = !cb.checked; });
+    box.appendChild(el("label", { class: "ignore", for: "ign-batch" }, [cb, el("span", { text: "問題・確認を承知のうえで、このまま結果画面へ進む" })]));
+  }
+  nb.addEventListener("click", () => {
+    for (const g of groups) { const st = S.steps[g.id]; st.accepted = true; st.ignored = g.issues.some((x) => x.level !== "info"); st.sig = stepInput(g.id).sig; }
+    S.batch.accepted = true; S.batch.ignored = bad.length > 0; S.batch.sig = stepInput("s1").sig;
+    save(); go("result");
+  });
+  box.appendChild(el("div", { class: "row" }, [nb]));
+  if (!complete) S.batch.accepted = false;
+  save(); renderNav();
+  if (!quiet) box.scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
+// ---------- 読み取った内容の表 ----------
+function table(headers, rows) {
+  const t = el("table", null, [el("thead", null, [el("tr", null, headers.map((h) => el("th", { text: h })))]), el("tbody", null, rows.map((r) => el("tr", null, r.map((c) => el("td", { text: c })))))]);
+  return el("div", { class: "tablewrap" }, [t]);
+}
+const joinL = (a) => arr(a).map(str).filter(Boolean).join("／");
+function summaryOf(id, o) {
+  const box = el("div");
+  if (id === "s1") box.appendChild(table(["項目名", "内容", "未決事項"], arr(o.items).map((x) => [str(x && x.name), str(x && x.content), joinL(x && x.open_issues)])));
+  if (id === "s1" && Array.isArray(o.term_map) && o.term_map.length) { box.appendChild(el("h3", { text: "語の対応表" })); box.appendChild(table(["要件の語", "用語集の語"], o.term_map.map((m) => [str(m && m.original), str(m && m.glossary)]))); }
+  if (id === "s15") { box.appendChild(table(["概念名", "説明", "持つデータ", "条件"], arr(o.concepts).map((x) => [str(x && x.name), str(x && x.description) || "（空）", joinL(x && x.data), joinL(x && x.conditions)]))); if (str(o.note)) box.appendChild(el("p", { class: "hint", text: "注記：" + str(o.note) })); }
+  if (id === "s2") box.appendChild(table(["クラス", "モノ／コト", "説明", "対応する概念", "属性", "関係（相手・多重度）", "メモ・その下位だけの決まり"], arr(o.classes).map((c) => [str(c && c.name), str(c && c.side), str(c && c.description), str(c && c.concept), arr(c && c.attributes).map((a) => str(a && a.name) + (str(a && a.type) ? "：" + str(a.type) : "")).join("／"), arr(c && c.relations).map((r) => str(r && r.kind) === "継承" ? "継承 ─▷ " + str(r && r.target) + "（上位）" : str(r && r.kind) + "→" + str(r && r.target) + "（" + str(r && r.multiplicity_self) + " 対 " + str(r && r.multiplicity_target) + "）" + (str(r && r.label) ? " " + str(r.label) : "")).join("／"), str(c && c.note) || (arr(c && c.relations).some((r) => str(r && r.kind) === "継承") && !arr(c && c.attributes).length && !arr(c && c.relations).some((r) => str(r && r.kind) !== "継承") ? "（決まりが未記入）" : "―")])));
+  if (id === "s3") {
+    box.appendChild(el("h3", { text: "コンテキスト" }));
+    box.appendChild(table(["コンテキスト", "区別", "説明", "集約"], arr(o.contexts).map((c) => [str(c && c.name), str(c && c.nature) || "―", str(c && c.description), joinL(c && c.aggregates)])));
+    box.appendChild(el("h3", { text: "集約" }));
+    box.appendChild(table(["集約", "コンテキスト", "ルート", "区別", "ID", "含むもの", "不変条件", "責務"], arr(o.aggregates).map((a) => [str(a && a.name), str(a && a.context), str(a && a.root), str(a && a.category), str(a && a.id) || "（なし）", joinL(a && a.members), joinL(a && a.invariants) || "（空）", joinL(a && a.responsibilities)])));
+    box.appendChild(el("h3", { text: "クラス・値オブジェクト（エンティティはトランザクション／マスタを区別）" }));
+    box.appendChild(table(["名前", "区分", "上位（継承）", "種類", "区別", "集約", "ID", "状態の移り変わり", "理由・その下位だけの決まり"], arr(o.entities).map((e) => [str(e && e.name), ROLE_LABEL[str(e && e.role)] || str(e && e.role) || "―", str(e && e.parent) ? "─▷ " + str(e.parent) : "―", str(e && e.kind) || "―", str(e && e.category) || "―", str(e && e.aggregate), str(e && e.id) || (["値オブジェクト", "ドメインサービス"].includes(str(e && e.role)) || str(e && e.kind) === "値オブジェクト" ? "―" : "（なし）"), arr(e && e.states).map(str).filter(Boolean).join(" → ") || "―", str(e && e.reason) || (str(e && e.parent) ? "（なし）" : "―")])));
+    const kindRows = arr(o.entities).filter((e) => str(e && e.parent)).map((e) => [str(e.name), "下位クラス", "─▷ " + str(e.parent), str(e.reason) || "（なし）"])
+      .concat(arr(o.kind_values).filter((k) => arr(k && k.values).length).map((k) => [arr(k.values).map(str).join("／"), "区分の値", str(k && k.owner) + (str(k && k.attribute) ? "の" + str(k.attribute) : ""), str(k && k.reason) || "（なし）"]));
+    if (kindRows.length) {
+      box.appendChild(el("h3", { text: "種類の扱い（下位クラスにしたもの／区分の値にしたもの）" }));
+      box.appendChild(el("p", { class: "hint", text: "その種類だけの決まりがあれば下位クラス、金額や名前しか違わなければ区分の値にしています。" }));
+      box.appendChild(table(["種類", "扱い", "上位／区分を持つ実体", "理由"], kindRows));
+    }
+    box.appendChild(el("h3", { text: "ユビキタス言語" }));
+    box.appendChild(table(["用語", "定義", "コンテキスト"], arr(o.terms).map((t) => [str(t && t.term), str(t && t.definition), str(t && t.context)])));
+  }
+  return box;
+}
+
+// ---------- 図を描かせるプロンプト ----------
+const DIAGRAM_KINDS = [
+  { id: "cls", label: "ドメインモデル図（クラス図）" },
+  { id: "er", label: "ER図" },
+  { id: "ctx", label: "コンテキストマップ（コンテキストと集約）" },
+];
+const DIAGRAM_FORMATS = [
+  { id: "mermaid", label: "Mermaid（Claude などではそのまま図になる。mermaid.live や Markdown エディタにも貼れる）" },
+  { id: "svg", label: "SVG 画像（HTML ファイル1つ。ブラウザで開ける）" },
+];
+// 図を見やすくする倍率の部品（AIに作らせる SVG の HTML に、そのまま入れてもらう）。スクリプトの閉じタグは、このページのスクリプトを閉じないよう「<\/script>」と書く
+const ZOOM_PART = "<style>.zoombar{position:sticky;top:0;z-index:1;background:#fff;padding:6px 0;font-size:14px}.zoombar button,.zoombar select{font-size:14px;padding:2px 8px}.scroll-box{overflow:auto;max-height:80vh;border:1px solid #CBD5E1;border-radius:6px;background:#fff}.scroll-box svg{display:block}</style>\n<div class=\"zoombar\">倍率 <button type=\"button\" onclick=\"zoomBy(-1)\">－</button> <select id=\"zoom\" onchange=\"zoomSet(this.value)\"><option value=\"fit\">幅に合わせる</option><option value=\"0.25\">25%</option><option value=\"0.5\">50%</option><option value=\"0.75\">75%</option><option value=\"1\">100%</option><option value=\"1.5\">150%</option><option value=\"2\">200%</option></select> <button type=\"button\" onclick=\"zoomBy(1)\">＋</button></div>\n<script>\nfunction zoomSet(v){document.getElementById(\"zoom\").value=v;document.querySelectorAll(\".scroll-box svg\").forEach(function(g){var b=g.viewBox.baseVal,w=b.width,h=b.height;if(!w)return;var k=v===\"fit\"?Math.min(1,(g.parentNode.clientWidth-4)/w):+v;g.setAttribute(\"width\",Math.round(w*k));g.setAttribute(\"height\",Math.round(h*k));});}\nfunction zoomBy(d){var o=[\"0.25\",\"0.5\",\"0.75\",\"1\",\"1.5\",\"2\"],i=o.indexOf(document.getElementById(\"zoom\").value);if(i<0)i=d>0?1:0;else i=Math.max(0,Math.min(o.length-1,i+d));zoomSet(o[i]);}\nwindow.addEventListener(\"load\",function(){zoomSet(\"fit\");});window.addEventListener(\"resize\",function(){if(document.getElementById(\"zoom\").value===\"fit\")zoomSet(\"fit\");});\n<\/script>";
+const DG = { kinds: { cls: true, er: true, ctx: true }, format: "mermaid" };
+
+// 親の中で数える番号に見える ID の名前（明細番号・行番号・連番など。注文番号のような親自身の番号は、ルートの ID なので対象にならない）
+const LOCAL_NO_RE = /(明細|行|枝|連)番号?$|番号$|行番$|No\.?$|^連番/;
+function buildDiagramPrompt(opt) {
+  const d2 = S.steps.s2.data, d3 = S.steps.s3.data;
+  const kinds = DIAGRAM_KINDS.filter((k) => opt.kinds[k.id]);
+  if (!kinds.length) return { ok: false, problem: "描く図を1つ以上選んでください。" };
+  if (!d2 && !d3) return { ok: false, problem: "工程2・3の結果がないため、プロンプトを作れません。" };
+  const need2 = kinds.some((k) => k.id === "cls" || k.id === "er"), need3 = kinds.some((k) => k.id === "er" || k.id === "ctx");
+  if (kinds.some((k) => k.id === "cls") && !d2) return { ok: false, problem: "クラス図には工程2の結果が要ります。" };
+  if (kinds.some((k) => k.id === "ctx") && !d3) return { ok: false, problem: "コンテキストマップには工程3の結果が要ります。" };
+
+  const what = [];
+  let n = 0;
+  for (const k of kinds) {
+    if (k.id === "cls") what.push(++n + ". ドメインモデル図（クラス図）：工程2のクラスを箱にし、属性を中に書き、関係（relations）を線で結ぶ。線の両端に多重度、線の中ほどに関係の名前（label）を書く。継承・集約・コンポジションは、それぞれの記号で描く。" + "値オブジェクトは箱にしない" + (d3 ? "（工程3で値オブジェクトとしたもの（value_objects）は、モデルの中ですでに「何1件ごとの値か」で決めた相手のクラスの属性「名前：〇〇（値オブジェクト）」にしてあるので、ほかの箱に移さず、そのまま属性として書き、箱も線も描かない。どのクラスの属性にもならなかったもの（value_objects_unused）は、context に書かれたコンテキストを含む図の下にだけ「値オブジェクト：名前（中身）」と1回だけ書く。context が空のものは、最後の図の下に「どの集約にも入らなかった値オブジェクト」として1回だけ書く。同じ値オブジェクトを複数の図に繰り返し出さない）" : "") + "。下位クラスの箱には、その下位だけの決まり（rule）を箱の下の欄に「決まり：…」と必ず書く（rule が「（未記入）」なら「決まり：（未記入）」と書き、空の箱にしない）。区分の値にした種類（kind_values）は、区分の属性に値を添えて書き（例：券種区分：急行券／特別車両券）、下位クラスと見分けられるようにする。" + (d3 ? "状態（states）があるクラスは、箱の下の欄に「状態：買い物中／合体済」のように書く。" : "") + "組み合わせごとに値（数量・価格・日時など）がある多対多（many_to_many。hints に「〇〇と数量の一覧」のような属性があるもの）は、中間のクラスを描いてその値を属性にし、「モデルにない中間のクラス（〇〇ごとの数量を残すため）」と図の下に注記する。");
+    if (k.id === "er") what.push(++n + ". ER図：" + (d3 ? "工程3の実体のうちエンティティを表（エンティティ）にし、ID を主キーにする。値オブジェクトは表にしない。値オブジェクトを列にするときは「何1件ごとの値か」で置き場所を決める：value_object_owners の owners の表の列にする（例：本ごとの平均評価は本の表の列。レビューの表の列にしない）。owners が空のもの、または owners の表がないものは、集約のルートの表に黙って入れず、列にしないで図の下に「列にしなかった値オブジェクト：名前（理由）」と書く。区分の値にした種類（kind_values）は、区分の列に値を添えて書く。上位（parent）がある実体は、上位の表へ継承の線（白抜き三角）で結ぶ。状態（states）がある表は、状態の列に値を添えて書く（例：状態：pending／confirmed）。主キー：local_ids に挙げた実体の ID が、親（集約のルート）の中でだけ一意なもの（明細番号・行番号のように、親の中で数える番号。hint を見る）なら、親の ID と合わせた複合主キー（PK を2つの列に付ける）にする。全体で一意なら単独の主キーのまま。どちらか分からなければ単独と決めつけず、図の下に「確認：〇〇の ID は親の中でだけ一意か」と書く。" : "工程2のクラスを表にする。") + "表どうしのつながりと多重度は工程2の関係から決め、参照する側に外部キーの列を足す。外部キーの列名は、ふつうは「参照先の ID 名」にする。同じ表を2回以上参照するときや、役割のある参照（合体する先、既定のもの など）は、列名に役割を入れ（例：合体先カートID、既定の住所ID）、関係の名前も添える。ほかの表を指すもの（既定の住所など）は、文字列の列にせず外部キーにする。多対多（many_to_many）：組み合わせごとに数量・価格・日時などの値があるもの（hints を見る）は中間表を描いて値を列にし、「モデルにない中間表（〇〇ごとの数量を残すため）」と注記する。値がない多対多は、中間表が要る旨を注記する。中間表を足さないときは、どの値が表に残らないかを注記する。黙って落とさない。");
+    if ((k.id === "cls" || k.id === "er") && d3) what.push("　（クラス図・ER図の共通）ドメインサービス（domain_services）は箱・表にせず、その集約（aggregate）を含む図の下にだけ「ドメインサービス：名前（集約）」と一覧で書く。区分の値と下位クラスを一緒に使う種類（kind_totals）は、図の下に「〇〇の種類：カード／UPI（区分の値）、代金引換（下位クラス）」のように全体が分かる注記を書き、同じ種類が両方に出ていないかを見る。図に出さないものがあるときは、凡例に何を出していないかを書く（黙って消さない）。");
+    if (k.id === "ctx") what.push(++n + ". コンテキストマップ：コンテキストごとに枠で囲み（枠の名前に、リソースドメイン／取引ドメインの区別（nature）を添える）、枠の中にそのコンテキストの集約を置く。集約の箱には集約名と集約ルートを書く。集約どうしが参照しあう関係（工程2の関係や、集約の不変条件・責務から読み取れる参照）を、コンテキストの枠をまたぐ矢印で描く。");
+  }
+
+  const rules = [
+    "- 名前（クラス・属性・関係・コンテキスト・集約・実体）は、下の「モデル」に書かれたとおりに使う。言い換え・英語への置き換え・省略をしない。",
+    "- モデルにないクラス・属性・関係を足さない（ER図の外部キーの列と、組み合わせごとの値を持つ中間表・中間のクラスだけは足してよい。足したときは図の下に注記する）。モデルにあるものは省かない（値オブジェクトを箱にせず属性・列として書くのは、省いたことにならない。ドメインサービスを図の下の一覧に書くのも同じ）。",
+    "- 多重度はモデルに書かれたとおりにする。",
+  ];
+  const looks = [
+    "- トランザクション（コト。出来事の記録）とマスタ（モノ。ものや決まり）を色で分ける。トランザクションは薄い赤（#FBE3DF）、マスタは薄い青（#E1ECF8）。値オブジェクトは箱・表にせず属性・列として書くので、色も凡例も要らない。モノ／コトや区別が書かれていないものがあるときだけ薄い灰色（#F1F3F5）にし、凡例に「区別のないもの」と書く。図の中か図のすぐ下に凡例を付ける。",
+    "- 関係の多い中心のものを真ん中に置き、線の交差と、線が箱の上を通ることをできるだけ減らす。",
+    "- 線の名前（関係の名前・多重度）は箱の外に置き、箱の中のクラス名・属性名と重ねない。重なるときは、名前は変えずに置く位置や線の通り道をずらす。",
+    "- 同じコンテキストに属するものは近くにまとめて並べる。",
+    "- 文字は日本語のまま。箱の中の文字が切れたり、はみ出したりしないようにする。",
+    "- 1つの図に入れると混み合うときは、コンテキストごとに分けて描いてよい。そのときも、すべてのクラス・実体がどれかの図に入るようにし、図の名前に何の図かを書く。",
+  ];
+  // モデルの大きさ。大きいと答えが長くなり、AIチャットの答えの長さの上限で途中で切れて図が出なくなる
+  const nCls = d2 ? arr(d2.classes).length : 0, nEnt = d3 ? arr(d3.entities).length : 0, nAgg = d3 ? arr(d3.aggregates).length : 0;
+  const big = nCls > 25 || nEnt > 30 || nAgg > 20;
+  const oneByOne = kinds.length > 1 && (opt.format === "svg" || big);
+  const out = opt.format === "svg" ? [
+    "- 図は <svg> の中に <rect>・<text>・<line>・<path> などの要素を直接書いて描く。JavaScript（<script>）は下の「倍率の部品」だけを使い、図を描くためには使わない。モデルのデータを配列などに写し直さない（答えが長くなり、途中で切れて図が出なくなるため）。",
+    "- <body> の先頭に、下の「倍率の部品」を一字も変えずにそのまま入れる（倍率を選ぶと全部の図の大きさが変わり、図は枠の中で縦横にスクロールできる）。図を分けて出すときも、毎回入れる。",
+    "- 各図の <svg> を <div class=\"scroll-box\"> で囲む。各 <svg> には viewBox を付け、width と height を viewBox の幅・高さと同じ値にする（倍率の部品が大きさを変えるため）。",
+    "- 外部のライブラリ・フォント・画像は使わない。",
+    "- 1回の答えは、それだけでブラウザで開ける完全な HTML にする（<!DOCTYPE html> で始め、</html> で終える）。",
+    "- 箱と箱、文字と文字が重ならないように座標を決める。箱の幅は中の文字の長さに合わせる。",
+    "- 線は箱の縁から縁へ引き、多重度は線の両端の近く、関係の名前は線の中ほどに、線と重ならないよう白い下地を付けて書く。",
+    "- 図ごとに見出しを付ける。",
+    "- 出力は HTML のコードだけにする。画面に表示できる環境なら、そのまま表示する。",
+  ] : [
+    "- 図ごとに ```mermaid のコードブロックで出す。クラス図は classDiagram、ER図は erDiagram、コンテキストマップは flowchart（コンテキストは subgraph）を使う。",
+    "- 文法エラーが出ないように、箱の ID は英数字（例：C1、E1、A1）にし、日本語の名前は表示名として書く（classDiagram は class C1[\"予約\"]、erDiagram は E1[\"予約\"]、flowchart は A1[\"予約\"]）。属性名・型に空白や記号があるときは _ に置き換える。",
+    "- 色は classDef（flowchart）や style / cssClass（classDiagram）で付ける。erDiagram は色を付けられないことが多いので、そのときは図のすぐ下に「トランザクション：…／マスタ：…」の一覧を書いて区別を示す。",
+    "- コードブロックの前に図の名前を1行で書く。説明は短くする。画面に図を表示できる環境なら、そのまま表示する。",
+  ];
+  // 答えが途中で切れないよう、1回の答えには図を1つだけにする（「次」と送ると次の図）
+  if (oneByOne) out.push("- 答えが長すぎて途中で切れないよう、1回の答えでは図を1つだけ出す。最初の答えでは「1.」の図を出し、答えの最後に「次の図を出すときは『次』と送ってください」と1行書く。『次』と送られたら、次の番号の図を出す。");
+  if (big && opt.format === "svg") out.push("- このモデルは大きい（クラス " + nCls + "・実体 " + nEnt + "・集約 " + nAgg + "）ので、1つの図もコンテキストごとに分け、1回の答えに1枚ずつ出す（そのときも『次』で続ける）。箱が1〜3個の小さいコンテキストは、1枚に1つずつにせず、つながりの強いコンテキストとまとめて1枚にする（1枚の箱は15個くらいまでを目安にし、図の名前に入っているコンテキストを全部書く）。どの答えも、最後まで書き切れる長さにする。");
+
+  const model = [];
+  let erExtra = null;
+  if (d2 && need2) {
+    // 工程3で値オブジェクト・ドメインサービスにしたもの（工程2のクラス名か、その元の概念名で合わせる）。図に箱として渡さない
+    const ents3 = d3 ? arr(d3.entities) : [];
+    const roleIs = (e, r) => str(e && e.role) === r || str(e && e.kind) === r;
+    const voNames = new Set(ents3.filter((e) => roleIs(e, "値オブジェクト")).map((e) => norm(e.name)));
+    const dsNames = new Set(ents3.filter((e) => roleIs(e, "ドメインサービス")).map((e) => norm(e.name)));
+    const hit = (set, c) => set.has(norm(c && c.name)) || (str(c && c.concept) && set.has(norm(c.concept)));
+    const voCls = arr(d2.classes).filter((c) => hit(voNames, c)), voSet = new Set(voCls.map((c) => norm(c.name)));
+    const dsSet = new Set(arr(d2.classes).filter((c) => !voSet.has(norm(c && c.name)) && hit(dsNames, c)).map((c) => norm(c.name)));
+    const keep = arr(d2.classes).filter((c) => !voSet.has(norm(c && c.name)) && !dsSet.has(norm(c && c.name)));
+    const kv3 = d3 ? arr(d3.kind_values) : [];
+    const ent3 = (n) => ents3.find((e) => norm(e && e.name) === norm(n));
+    // 値オブジェクトの持ち主（何1件ごとの値か）：それへの関係を持つクラス、値オブジェクトから「1つ」を指す関係の相手、その名前の属性を持つクラス
+    const single = (m) => /^(0\.\.)?1$/.test(str(m).replace(/\s/g, ""));
+    const voOwners = (name) => {
+      const n = norm(name), v = voCls.find((c) => norm(c.name) === n), out = [];
+      keep.forEach((c) => { if (arr(c && c.relations).some((r) => norm(r && r.target) === n && str(r && r.kind) !== "継承")) out.push(str(c.name)); });
+      arr(v && v.relations).forEach((r) => { if (str(r && r.kind) !== "継承" && single(r && r.multiplicity_target) && single(r && r.multiplicity_self) && keep.some((c) => norm(c.name) === norm(r.target))) out.push(str(r.target)); });
+      keep.forEach((c) => { if (arr(c && c.attributes).some((a) => norm(a && a.name) === n || norm(a && a.type).includes(n))) out.push(str(c.name)); });
+      return [...new Set(out)];
+    };
+    // 下位クラスの決まり：工程3の reason、なければ工程2の note。どちらもなければ「未記入」と出して、空の箱にしない
+    const reason3 = new Map(ents3.filter((e) => str(e && e.reason)).map((e) => [norm(e.name), str(e.reason)]));
+    const voAttr = (v, nm) => { const inner = arr(v && v.attributes).map((a) => str(a && a.name)).filter(Boolean).join("・"); return { name: nm, type: str(v ? v.name : nm) + "（値オブジェクト" + (inner ? "：" + inner : "") + "）" }; };
+    const cls = keep.map((c) => {
+      const attrs = arr(c && c.attributes).map((a) => ({ name: a && a.name, type: a && a.type }));
+      const rels = [];
+      arr(c && c.relations).forEach((r) => {
+        if (dsSet.has(norm(r && r.target))) return; // ドメインサービスへの線は描かない（図の下の一覧に出す）
+        if (!voSet.has(norm(r && r.target))) { rels.push(r); return; }
+        const nm = str(r && r.label) || str(r && r.target);
+        const v = voCls.find((x) => norm(x.name) === norm(r.target));
+        if (!attrs.some((a) => norm(a.name) === norm(nm) || norm(a.type) === norm(r.target))) attrs.push(voAttr(v, nm));
+      });
+      // 値オブジェクトの側から「このクラス1件ごとの値」と読める関係があれば、このクラスの属性にする（例：平均評価 →（対象 1）本）
+      voCls.forEach((v) => { if (arr(v.relations).some((r) => str(r && r.kind) !== "継承" && norm(r && r.target) === norm(c && c.name) && single(r && r.multiplicity_target) && single(r && r.multiplicity_self)) && !attrs.some((a) => norm(a.name) === norm(v.name) || norm(a.type).startsWith(norm(v.name)))) attrs.push(voAttr(v, str(v.name))); });
+      // 区分の値にした種類は、区分の属性の型に値を添える
+      kv3.filter((k) => norm(k && k.owner) === norm(c && c.name)).forEach((k) => { const a = attrs.find((x) => norm(x.name) === norm(k && k.attribute)); const v = arr(k && k.values).map(str).filter(Boolean).join("／"); if (a && v && !str(a.type).includes(v)) a.type = (str(a.type) || "区分") + "（" + v + "）"; });
+      const o = { name: c && c.name, side: c && c.side, attributes: attrs, relations: rels };
+      if (arr(c && c.relations).some((r) => str(r && r.kind) === "継承")) { const r = reason3.get(norm(c.name)) || str(c && c.note).replace(/^決まり[：:]\s*/, ""); const own = arr(c && c.attributes).length || arr(c && c.relations).some((x) => str(x && x.kind) !== "継承"); if (r || !own) o.rule = r || "（未記入）"; }
+      const e = ent3(c && c.name), stt = arr(e && e.states).map(str).filter(Boolean);
+      if (stt.length && !attrs.some((a) => /状態/.test(str(a && a.name)))) o.states = stt;
+      return o;
+    });
+    const extra = {};
+    const aggCtx = new Map(d3 ? arr(d3.aggregates).map((a) => [norm(a && a.name), str(a && a.context)]) : []);
+    const ctxOf = (name) => { const e = ent3(name); return e ? aggCtx.get(norm(e.aggregate)) || "" : ""; };
+    if (voCls.length) extra.value_objects = voCls.map((c) => str(c.name));
+    // どのクラスの属性にもならなかった値オブジェクト（中身つき）。そのコンテキストの図の下に1回だけ書いてもらう
+    const voLeft = voCls.filter((c) => !voOwners(c.name).length).map((c) => ({ name: str(c.name), attributes: arr(c.attributes).map((a) => str(a && a.name)), context: ctxOf(c.name) }));
+    if (voLeft.length) extra.value_objects_unused = voLeft;
+    if (kv3.length) extra.kind_values = kv3.map((k) => ({ owner: k && k.owner, attribute: k && k.attribute, values: arr(k && k.values) }));
+    // 区分の値と下位クラスを一緒に使う種類（全体が分かるように）
+    const kt = kv3.map((k) => ({ owner: str(k && k.owner), values: arr(k && k.values).map(str), subclasses: ents3.filter((e) => norm(e && e.parent) === norm(k && k.owner)).map((e) => str(e.name)) })).filter((k) => k.subclasses.length);
+    if (kt.length) extra.kind_totals = kt;
+    // ドメインサービス（属する集約・コンテキストつき）
+    const ds = ents3.filter((e) => roleIs(e, "ドメインサービス")).map((e) => ({ name: str(e.name), aggregate: str(e.aggregate), context: aggCtx.get(norm(e.aggregate)) || "" }));
+    if (ds.length) extra.domain_services = ds;
+    // 多対多（両側とも「多」）。組み合わせごとの値の手がかりになる属性を添える
+    const many = (m) => /\*|多|n|N/.test(str(m));
+    const mm = [];
+    keep.forEach((c) => arr(c && c.relations).forEach((r) => { if (str(r && r.kind) === "継承" || voSet.has(norm(r && r.target)) || dsSet.has(norm(r && r.target))) return; if (many(r && r.multiplicity_self) && many(r && r.multiplicity_target)) { const t = norm(r.target); const hints = arr(c.attributes).filter((a) => norm(a && a.type).includes(t) || norm(a && a.name).includes(t)).map((a) => str(a.name) + "：" + str(a.type)); mm.push(Object.assign({ from: str(c.name), to: str(r.target), label: str(r && r.label) }, hints.length ? { hints } : {})); } }));
+    if (mm.length) extra.many_to_many = mm;
+    model.push("## 工程2：クラス（side：モノ＝マスタ、コト＝トランザクション。rule は下位クラスだけの決まり" + (voCls.length ? "。value_objects は属性にしてあるので箱にしない" : "") + "）\n<<<\n" + compactJson(Object.assign({ classes: cls }, extra)) + "\n>>>");
+    // ER図のための付け足し（工程3の実体に対して）
+    if (d3 && kinds.some((k) => k.id === "er")) {
+      const er = {};
+      const vo3 = ents3.filter((e) => roleIs(e, "値オブジェクト")).map((e) => ({ name: str(e.name), aggregate: str(e.aggregate), owners: voOwners(e.name) }));
+      if (vo3.length) er.value_object_owners = vo3;
+      const roots = new Map(arr(d3.aggregates).map((a) => [norm(a && a.name), a]));
+      const loc = ents3.filter((e) => str(e && e.id) && !str(e && e.parent) && !roleIs(e, "値オブジェクト") && !roleIs(e, "ドメインサービス")).map((e) => { const a = roots.get(norm(e.aggregate)); if (!a || norm(a.root) === norm(e.name)) return null; const idn = str(e.id); return { entity: str(e.name), id: idn, root: str(a.root), root_id: str(a.id), hint: LOCAL_NO_RE.test(idn) ? "親の中で数える番号と読める（複合主キーの候補）" : /ID$|Id$|id$|コード$/.test(idn) ? "名前からは全体で一意の ID と読める（単独の主キー。親の中でだけ一意なら図の下に確認として書く）" : "名前からは分からない（単独と決めつけず、図の下に確認として書く）" }; }).filter(Boolean);
+      if (loc.length) er.local_ids = loc;
+      if (Object.keys(er).length) erExtra = er;
+    }
+  }
+  if (d3 && need3) {
+    const o = {
+      contexts: arr(d3.contexts).map((c) => ({ name: c && c.name, nature: c && c.nature, description: c && c.description, aggregates: arr(c && c.aggregates) })),
+      aggregates: arr(d3.aggregates).map((a) => ({ name: a && a.name, context: a && a.context, root: a && a.root, category: a && a.category, id: a && a.id, members: arr(a && a.members) })),
+      entities: arr(d3.entities),
+    };
+    if (arr(d3.kind_values).length) o.kind_values = arr(d3.kind_values);
+    if (erExtra) Object.assign(o, erExtra);
+    if (kinds.some((k) => k.id === "ctx")) o.aggregates.forEach((a, i) => { const src = arr(d3.aggregates)[i]; a.responsibilities = arr(src && src.responsibilities); });
+    model.push("## 工程3：コンテキスト・集約・実体（category：トランザクション／マスタ" + (erExtra ? "。value_object_owners は値オブジェクトが何1件ごとの値か（owners）、local_ids は集約の中のルートでない実体の ID" : "") + "）\n<<<\n" + compactJson(o) + "\n>>>");
+  }
+
+  const prompt = [
+    "あなたはドメインモデルを図にする担当です。下の「モデル」（" + (S.title || "題材") + "）を、見やすくきれいな図にしてください。",
+    "",
+    "# 描く図",
+    what.join("\n"),
+    "",
+    "# 中身の決まり",
+    rules.join("\n"),
+    "",
+    "# 見やすさの決まり",
+    looks.join("\n"),
+    "",
+    "# 出力の形",
+    out.join("\n"),
+    "",
+  ].concat(opt.format === "svg" ? ["# 倍率の部品（<body> の先頭にそのまま入れる）", "```html", ZOOM_PART, "```", ""] : [], [
+    "# モデル",
+    model.join("\n\n"),
+  ]).join("\n");
+  const note = big ? "このモデルは大きい（クラス " + nCls + "・実体 " + nEnt + "・集約 " + nAgg + "）ので、図を1回に1つずつ出すよう頼みます" + (opt.format === "svg" ? "（SVG は図をコンテキストごとに分けます）" : "") + "。AIチャットに「次」と送ると、次の図が出ます。"
+    : oneByOne ? "SVG は答えが長くなるので、図を1回に1つずつ出すよう頼みます。AIチャットに「次」と送ると、次の図が出ます。" : "";
+  return { ok: true, prompt, note };
+}
+
+// ---------- 結果画面 ----------
+function renderResult() {
+  const v = $("v-result"); v.textContent = "";
+  v.appendChild(el("h2", { text: "結果：" + (S.title || "（題材名なし）") }));
+  const ign = STEPS.filter((s) => S.steps[s.id].ignored).map((s) => s.nav);
+  if (ign.length) v.appendChild(el("p", { class: "stale", text: "問題・確認を承知で進めた工程があります：" + ign.join("、") + "。" }));
+  // 確認済みにしたもの（後から見直せるように、件数と中身を出す）
+  const ackKeys = Object.keys(S.acks || {});
+  if (ackKeys.length) {
+    const nm = (id) => { const d = STEPS.find((x) => x.id === id); return d ? d.nav.split(" ")[0] : ""; };
+    v.appendChild(el("details", { class: "howto acklog" }, [el("summary", { text: "確認済みにしたもの（" + ackKeys.length + " 件）" }),
+      el("ul", null, ackKeys.map((k) => { const a = S.acks[k]; return el("li", null, [(nm(a.step) ? nm(a.step) + "：" : "") + a.what + " → " + a.label + (a.at ? "（" + a.at.slice(0, 10) + "）" : "") + " ", el("button", { class: "btn sub", type: "button", text: "取り消す", onclick: () => { delete S.acks[k]; save(); go("result"); } })]); }))]));
+  }
+  const stale = STEPS.filter((s) => S.steps[s.id].accepted && S.steps[s.id].sig !== stepInput(s.id).sig).map((s) => s.nav);
+  if (stale.length) v.appendChild(el("p", { class: "stale", text: "入力または前の工程が変わったあと、まだ作り直していない工程があります：" + stale.join("、") + "。" }));
+
+  // 図を描かせるプロンプト（図はこのページでは描かず、AIチャットに描いてもらう）
+  const c1 = el("div", { class: "card" });
+  c1.appendChild(el("h3", { text: "図を描かせるプロンプト", style: "margin-top:0" }));
+  c1.appendChild(el("p", { class: "hint", text: "工程2・3の結果を図にするためのプロンプトです。コピーして AIチャット（Claude・ChatGPT・Gemini など）に貼ると、図を描いてくれます。" }));
+  const kindBox = el("fieldset", { class: "opts" }, [el("legend", { text: "描く図" })]);
+  for (const k of DIAGRAM_KINDS) {
+    const cb = el("input", { type: "checkbox", id: "dg-" + k.id });
+    cb.checked = DG.kinds[k.id];
+    cb.addEventListener("change", () => { DG.kinds[k.id] = cb.checked; update(); });
+    kindBox.appendChild(el("label", { class: "opt", for: "dg-" + k.id }, [cb, el("span", { text: k.label })]));
+  }
+  const fmtBox = el("fieldset", { class: "opts" }, [el("legend", { text: "出力の形" })]);
+  for (const f of DIAGRAM_FORMATS) {
+    const rb = el("input", { type: "radio", name: "dg-format", id: "dgf-" + f.id, value: f.id });
+    rb.checked = DG.format === f.id;
+    rb.addEventListener("change", () => { if (rb.checked) { DG.format = f.id; update(); } });
+    fmtBox.appendChild(el("label", { class: "opt", for: "dgf-" + f.id }, [rb, el("span", { text: f.label })]));
+  }
+  const dta = el("textarea", { class: "prompt", readonly: true, "aria-label": "図を描かせるプロンプト", id: "dg-prompt" });
+  const dm = el("div", { class: "msg" }), count = el("span", { class: "hint" });
+  const copyBtn = el("button", { class: "btn", type: "button", text: "図のプロンプトをコピー", onclick: () => copyText(dta.value, dm) });
+  function update() {
+    const r = buildDiagramPrompt(DG);
+    dta.value = r.ok ? r.prompt : "";
+    copyBtn.disabled = !r.ok;
+    count.textContent = r.ok ? r.prompt.length.toLocaleString() + " 字" : "";
+    dm.textContent = r.ok ? "" : r.problem; dm.className = r.ok ? "msg" : "msg err";
+    dnote.textContent = r.ok ? r.note : ""; dnote.hidden = !(r.ok && r.note);
+  }
+  const dnote = el("p", { class: "stale", id: "dg-note" });
+  c1.appendChild(kindBox); c1.appendChild(fmtBox); c1.appendChild(dnote); c1.appendChild(dta);
+  c1.appendChild(el("div", { class: "row" }, [copyBtn, count]));
+  c1.appendChild(dm);
+  c1.appendChild(el("p", { class: "hint", text: "図が出ないときは、AIの答えが長すぎて途中で切れていることがあります（HTML なら最後が </html> で終わっているか、Mermaid ならコードブロックが閉じているかを見てください）。そのときは「続きを出して」ではなく、描く図を1つだけ選んだプロンプトで頼み直すか、答えが短くなる Mermaid を選んでください。" }));
+  v.appendChild(c1);
+  update();
+
+  // 各工程のまとめ
+  for (const s of STEPS) {
+    const c = el("div", { class: "card" });
+    c.appendChild(el("h3", { text: s.title, style: "margin-top:0" }));
+    if (S.steps[s.id].data) c.appendChild(summaryOf(s.id, S.steps[s.id].data));
+    v.appendChild(c);
+  }
+}
+// ===================== 書き出し・読み込み・やり直し =====================
+$("b-export").addEventListener("click", () => {
+  const steps = {}; for (const s of STEPS) { const x = S.steps[s.id]; steps[s.id] = { paste: x.paste, accepted: x.accepted, ignored: x.ignored, sig: x.sig }; }
+  const text = JSON.stringify({ app: "ddd-maker", version: 1, exportedAt: new Date().toISOString(), state: { title: S.title, titleAuto: S.titleAuto, req: S.req, reqName: S.reqName, gl: S.gl, glName: S.glName, mode: S.mode, basis: S.basis, batch: S.batch, view: S.view, acks: S.acks, steps } }, null, 2);
+  const d = new Date(), p = (n) => String(n).padStart(2, "0");
+  const name = "ddd_" + (S.title.trim().replace(/[\\/:*?"<>|\s]+/g, "_").slice(0, 30) || "work") + "_" + d.getFullYear() + p(d.getMonth() + 1) + p(d.getDate()) + ".json";
+  const url = URL.createObjectURL(new Blob([text], { type: "application/json" }));
+  const a = el("a", { href: url, download: name }); document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  $("m-save").textContent = "「" + name + "」を書き出しました。"; $("m-save").className = "msg ok";
+});
+$("b-import").addEventListener("click", () => { $("f-import").value = ""; $("f-import").click(); });
+$("f-import").addEventListener("change", () => {
+  const f = $("f-import").files && $("f-import").files[0]; if (!f) return;
+  const m = $("m-save");
+  if (f.size > 5 * 1024 * 1024) { m.textContent = "ファイルが大きすぎます（5MB まで）。"; m.className = "msg err"; return; }
+  f.text().then((t) => {
+    let o; try { o = JSON.parse(t); } catch (e) { m.textContent = "ファイルを読めませんでした（JSON ではありません）。"; m.className = "msg err"; return; }
+    if (!o || o.app !== "ddd-maker" || !o.state) { m.textContent = "このアプリで書き出したファイルではありません。"; m.className = "msg err"; return; }
+    const apply = () => {
+      S = sanitize(o.state); save(); clearInputMessages(); go("input");
+      $("m-save").textContent = "読み込みました（題材：" + (S.title || "名前なし") + "）。"; $("m-save").className = "msg ok";
+    };
+    if (S.req.trim() || hasResults()) askInline("今の内容を、読み込んだファイルの内容で置き換えます。よろしいですか？", "置き換える", apply); else apply();
+  }, () => { m.textContent = "ファイルを読めませんでした。"; m.className = "msg err"; });
+});
+// 確かめの問いは、ページの中に出す（ブラウザの確認ダイアログは、埋め込み表示などで出ずに止まることがあるため）
+function askInline(text, okLabel, onOk, where) {
+  const box = where || $("ask-save"); box.textContent = ""; box.hidden = false;
+  const close = () => { box.hidden = true; box.textContent = ""; };
+  const ok = el("button", { class: "btn small", type: "button", text: okLabel, onclick: () => { close(); onOk(); } });
+  box.appendChild(el("p", { text }));
+  box.appendChild(el("div", { class: "row" }, [ok, el("button", { class: "btn sub small", type: "button", text: "やめる", onclick: close })]));
+  ok.focus();
+}
+function clearInputMessages() {
+  for (const id of ["m-req", "gl-check", "m-input", "m-mode", "m-save", "m-tpl"]) { $(id).textContent = ""; $(id).className = "msg"; }
+  for (const id of ["f-req", "f-gl", "f-import"]) if ($(id)) $(id).value = "";
+}
+$("b-reset").addEventListener("click", () => {
+  askInline("入力・各工程の結果・このブラウザに保存した内容を、すべて消して最初からやり直します。よろしいですか？（先にファイルに書き出しておくと、あとで戻せます）", "すべて消してやり直す", () => {
+    try { localStorage.removeItem(STORE); } catch (e) {}
+    S = emptyState(); S.basis = inputKey(); clearInputMessages(); go("input");
+    $("m-save").textContent = "すべて消しました。題材を選んでください。"; $("m-save").className = "msg ok";
+  });
+});
+
+// ===================== 起動 =====================
+load();
+go(canOpen(S.view) ? S.view : "input");
+loadUpload();
+</script>
+</body>
+</html>
