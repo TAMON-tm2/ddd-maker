@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <!--
-  DDDメーカー v1.3.0
+  DDDメーカー v1.6.0
   Copyright (c) 2026 たもんIT研究所
   本ツールの再配布・販売を禁止します。商用利用には正式版ライセンス（有料版の購入）が必要です。無保証です。
 -->
@@ -40,6 +40,12 @@ textarea { min-height: 140px; resize: vertical; }
 .loaded .fname { font-size: 14px; color: var(--sub); word-break: break-all; }
 .loaded .fname.set { color: var(--text); }
 .tpl button.btn.sub[aria-pressed="true"] { background: var(--accent); color: var(--accent-t); }
+.tplview { border: 1px solid var(--line); border-radius: 8px; padding: 6px 14px 4px; margin: 10px 0; background: #FBFAF7; }
+.tplview summary.tplsum { font-weight: bold; font-size: 16px; margin: 6px 0 2px; cursor: pointer; } .tplview h4 { margin: 12px 0 2px; font-size: 15px; } .tplview h5 { margin: 8px 0 2px; font-size: 14px; color: var(--accent); }
+.tplview ul.tplreq { margin: 0; padding-left: 1.4em; } .tplview ul.tplreq li { margin: 2px 0; } .tplview p.hint { margin: 2px 0 4px; }
+.tplview dl.tplterms { display: grid; grid-template-columns: max-content 1fr; gap: 3px 14px; margin: 4px 0 8px; font-size: 14px; }
+.tplview dl.tplterms dt { font-weight: bold; } .tplview dl.tplterms dd { margin: 0; }
+@media (max-width: 560px) { .tplview dl.tplterms { grid-template-columns: 1fr; } .tplview dl.tplterms dd { margin: 0 0 6px 1em; } }
 .upnote { margin: 0; background: #F3F1EC; border-radius: 8px; padding: 8px 12px; }
 fieldset.opts { border: 1px solid var(--line); border-radius: 8px; padding: 6px 12px 8px; margin: 10px 0; }
 fieldset.opts legend { font-size: 14px; font-weight: bold; padding: 0 4px; }
@@ -99,8 +105,10 @@ footer .appver { font-weight: 600; color: var(--text); }
       <div class="row tpl" id="tpl-box"></div>
       <div id="m-tpl" class="msg"></div>
       <div id="ask-tpl" class="ask" hidden></div>
+      <div id="tpl-view" class="tplview" hidden></div>
       <label>自分の要件と用語集を使う</label>
       <div id="up-box"><p class="hint upnote">確認しています…</p></div>
+      <div id="ask-up" class="ask" hidden></div>
       <label>要件</label>
       <div class="loaded"><span class="fname" id="n-req">まだ選んでいません</span></div>
       <details class="peek" id="p-req" hidden><summary>読み込んだ要件を見る</summary><pre class="code" id="t-req"></pre></details>
@@ -140,7 +148,7 @@ footer .appver { font-weight: 600; color: var(--text); }
   <!-- 結果画面 -->
   <section id="v-result" hidden></section>
 </main>
-<footer>入力した内容は、このブラウザ（localStorage）にだけ保存されます。貼り戻した内容は表示とチェックだけに使い、実行はしません。<br><span class="appver">DDDメーカー v1.3.0</span><br>Copyright (c) 2026 たもんIT研究所<br>本ツールの再配布・販売を禁止します。商用利用には正式版ライセンス（有料版の購入）が必要です。無保証です。</footer>
+<footer>入力した内容は、このブラウザ（localStorage）にだけ保存されます。貼り戻した内容は表示とチェックだけに使い、実行はしません。<br><span class="appver">DDDメーカー v1.6.0</span><br>Copyright (c) 2026 たもんIT研究所<br>本ツールの再配布・販売を禁止します。商用利用には正式版ライセンス（有料版の購入）が必要です。無保証です。</footer>
 
 <script>
 "use strict";
@@ -176,7 +184,7 @@ const APP_VERSION = (document.querySelector("footer .appver") || {}).textContent
 // ===================== 状態と保存 =====================
 function emptyStep() { return { paste: "", data: null, accepted: false, ignored: false, sig: "" }; }
 function emptyBatch() { return { paste: "", accepted: false, ignored: false, sig: "" }; }
-function emptyState() { return { title: "", titleAuto: true, req: "", reqName: "", gl: "", glName: "", mode: "split", basis: "", batch: emptyBatch(), view: "input", acks: {}, steps: { s1: emptyStep(), s15: emptyStep(), s2: emptyStep(), s3: emptyStep() } }; }
+function emptyState() { return { title: "", titleAuto: true, tpl: "", req: "", reqName: "", gl: "", glName: "", mode: "split", basis: "", batch: emptyBatch(), view: "input", acks: {}, steps: { s1: emptyStep(), s15: emptyStep(), s2: emptyStep(), s3: emptyStep() } }; }
 let S = emptyState();
 
 // 読み込んだもの（保存分・ファイル）を、決まった形の値だけ取り出して状態にする（関数やタグは取り込まない）
@@ -189,6 +197,10 @@ function sanitize(o) {
   s.reqName = typeof o.reqName === "string" ? o.reqName : "";
   s.glName = typeof o.glName === "string" ? o.glName : "";
   s.titleAuto = typeof o.titleAuto === "boolean" ? o.titleAuto : !s.title;
+  // テンプレートは題材の印（tpl）から要件・用語集を組み立て直す。前の版で文のまま保存したものも、テンプレートと同じ文なら印に直す
+  const tp = typeof o.tpl === "string" ? templateById(o.tpl) : null;
+  const same = tp || TEMPLATES.find((t) => s.req === templateRequirements(t) && s.gl === templateGlossary(t));
+  if (same) useTemplate(s, same);
   s.mode = o.mode === "batch" ? "batch" : "split";
   s.basis = typeof o.basis === "string" ? o.basis : "";
   if (o.batch && typeof o.batch === "object") s.batch = { paste: typeof o.batch.paste === "string" ? o.batch.paste : "", accepted: o.batch.accepted === true, ignored: o.batch.ignored === true, sig: typeof o.batch.sig === "string" ? o.batch.sig : "" };
@@ -213,11 +225,13 @@ function sanitize(o) {
 }
 function save() {
   try {
-    const o = { title: S.title, titleAuto: S.titleAuto, req: S.req, reqName: S.reqName, gl: S.gl, glName: S.glName, mode: S.mode, basis: S.basis, batch: S.batch, view: S.view, acks: S.acks, steps: {} };
+    const o = Object.assign({ title: S.title, titleAuto: S.titleAuto }, inputForSave(), { mode: S.mode, basis: S.basis, batch: S.batch, view: S.view, acks: S.acks, steps: {} });
     for (const st of STEPS) { const x = S.steps[st.id]; o.steps[st.id] = { paste: x.paste, accepted: x.accepted, ignored: x.ignored, sig: x.sig }; }
     localStorage.setItem(STORE, JSON.stringify(o));
   } catch (e) { /* 保存できない環境でも止めない */ }
 }
+// 保存・書き出しする入力：テンプレートなら題材の印だけ（要件・用語集の文は残さない）、自分のファイルなら文とファイル名
+function inputForSave() { return S.tpl ? { tpl: S.tpl, req: "", reqName: "", gl: "", glName: "" } : { tpl: "", req: S.req, reqName: S.reqName, gl: S.gl, glName: S.glName }; }
 // 各工程の結果が、どの入力（要件・用語集・題材名）から作られたかの印
 function inputKey() { return hash(S.req + "" + S.gl + "" + S.title.trim()); }
 function hasResults() { return !!(S.batch.paste.trim() || S.batch.accepted || STEPS.some((s) => S.steps[s.id].paste.trim() || S.steps[s.id].accepted)); }
@@ -925,8 +939,14 @@ function renderInput() {
 }
 // 読み込んだファイルの名前・大きさと中身（表示だけ。textContent で入れる）
 function showLoaded(key) {
-  const text = S[key], name = S[key + "Name"], n = $("n-" + key);
-  if (text.trim()) {
+  const text = S[key], name = S[key + "Name"], n = $("n-" + key), t = templateOf();
+  if (t) {
+    // テンプレートの中身は、上の「テンプレートの内容」に箇条書きで出す（ここでは文のかたまりを出さない）
+    const sec = t.requirements.sections, terms = t.glossary.terms;
+    n.textContent = key === "req" ? "テンプレート「" + t.title + "」の要件（" + sec.length + " 見出し・" + sec.reduce((a, x) => a + x.items.length, 0) + " 項目）" : "テンプレート「" + t.title + "」の業務用語集（" + terms.length + " 語）";
+    n.className = "fname set";
+    $("t-" + key).textContent = ""; $("p-" + key).hidden = true;
+  } else if (text.trim()) {
     n.textContent = (name || "（ファイル名なし）") + "　" + text.length.toLocaleString() + " 文字・" + text.split(/\r?\n/).length + " 行";
     n.className = "fname set";
     $("t-" + key).textContent = text; $("p-" + key).hidden = false;
@@ -935,7 +955,7 @@ function showLoaded(key) {
     $("t-" + key).textContent = ""; $("p-" + key).hidden = true;
   }
 }
-// 要件の最初の行から題材名を作る（例：「# レンタカー料金 要件（検証用）」→「レンタカー料金」）
+// 要件の最初の行から題材名を作る（例：「# 〇〇料金 要件（検証用）」→「〇〇料金」）
 function guessTitle(text, fileName) {
   const clean = (s) => str(s)
     .replace(/^[#>*\-・●■□◆◇\s　]+/, "")
@@ -954,13 +974,28 @@ function guessTitle(text, fileName) {
   return f.slice(0, 30);
 }
 // 要件・用語集を入力として設定する（テンプレートと upload.js の両方がここを通る）
+// 自分のファイルで題材を切り替えるとき：結果があれば、消えることを確かめてから切り替える。
+// テンプレートから自分のファイルに移るときは、テンプレートの片方（要件または用語集）を残さない（混ざらないように）
 function setInput(key, text, name) {
-  S[key] = text; S[key + "Name"] = name || "";
-  if (key === "req") {
-    if (S.titleAuto || !S.title.trim()) { S.title = guessTitle(text, name); S.titleAuto = true; $("f-title").value = S.title; }
-    const m = $("m-req"); m.textContent = "要件を読み込みました。" + (S.titleAuto ? "題材名を「" + S.title + "」にしました（下の欄で直せます）。" : ""); m.className = "msg ok";
-  }
-  afterInput(key);
+  const fromTpl = templateOf(), other = key === "req" ? "gl" : "req";
+  const apply = () => {
+    S[key] = text; S[key + "Name"] = name || ""; S.tpl = "";
+    if (fromTpl) {
+      S[other] = ""; S[other + "Name"] = "";
+      if (other === "req") { S.title = ""; S.titleAuto = true; $("f-title").value = ""; }
+      $("m-tpl").textContent = ""; $("m-tpl").className = "msg";
+      const mo = $(other === "req" ? "m-req" : "gl-check");
+      mo.textContent = "テンプレート「" + fromTpl.title + "」の" + (other === "req" ? "要件" : "業務用語集") + "は外しました（自分のファイルと混ざらないように）。" + (other === "req" ? "要件" : "用語集") + "のファイルも選んでください。"; mo.className = "msg warn";
+    }
+    if (key === "req") {
+      if (S.titleAuto || !S.title.trim()) { S.title = guessTitle(text, name); S.titleAuto = true; $("f-title").value = S.title; }
+      const m = $("m-req"); m.textContent = "要件を読み込みました。" + (S.titleAuto ? "題材名を「" + S.title + "」にしました（下の欄で直せます）。" : ""); m.className = "msg ok";
+    }
+    afterInput(key, ...(fromTpl ? [other] : []));
+  };
+  const changes = S[key] !== text || !!fromTpl;
+  if (changes && hasResults()) askInline("「" + (name || "ファイル") + "」に切り替えると、今の題材" + (S.title.trim() ? "「" + S.title.trim() + "」" : "") + "の各工程の結果は消えます（先にファイルに書き出しておくと、あとで戻せます）。切り替えますか？", "切り替える", apply, $("ask-up"));
+  else apply();
 }
 function afterInput(...keys) {
   const cleared = syncInputs();
@@ -969,43 +1004,442 @@ function afterInput(...keys) {
 }
 
 // ===================== テンプレート（無料版でも使える題材） =====================
-// 要件と業務用語集の文章は、元のファイルのまま（改行だけ LF にそろえる）
+// 題材ごとに、要件（見出しと項目）と業務用語集（用語と定義）を項目のデータで持つ。
+// 文章の形（AI に渡す要件・用語集の文）は、プロンプトを作るときにこのデータから組み立てる
 const TEMPLATES = [
-{
-"id": "jr",
-"title": "JR新幹線料金",
-"req": "# JR新幹線料金 要件（検証用・再生成）\n\n出典：JR旅客営業規則の公開情報を、自分の言葉で書き直したもの。文章・コードの転載はしない。\n\n## 料金の組み立て\n\n1. 旅客運賃は、乗車区間の営業キロで決まる。区間が長いほど高くなる。\n2. 新幹線に乗る場合は、旅客運賃に特急料金を加える。\n3. 特急料金は、指定席・自由席・立席で金額が違う。指定席は座席を指定して発売し、自由席は座席の使用を条件としない。\n4. 繁忙期は指定席特急料金に加算し、閑散期は差し引く。期間は暦で決まる。\n5. 往復割引：往復の乗車券を買うと、片道の営業キロが一定以上で運賃が1割引になる。\n6. 団体割引：一定人数以上の団体は、運賃と料金が割引になる。人数と時期で割引率が変わる。\n7. 子ども料金は、大人の半額。端数は切り捨てる。\n8. 学割は、指定された学校の学生が割引証を使うと運賃が2割引になる。特急料金は割引にならない。\n\n## 券の種類と発売\n\n9. 乗車券類は、乗車券、急行券、特別車両券、寝台券、コンパートメント券、座席指定券。\n10. 指定券は、乗車日と乗車列車を指定して発売する。発売は乗車日の1か月前の午前10時から。\n11. 未指定特急券は、乗車日・有効区間・列車群を指定し、座席の使用を条件としないで発売する。\n12. 座席指定券は、指定席の座席を1席ずつ割り当てる。同じ座席を二重に売ってはならない。\n\n## 変更と払いもどし\n\n13. 指定券の変更は、発売箇所で1回だけできる。変更後の列車に空席がある場合に限る。\n14. 払いもどしは、乗車日の2日前までは手数料を引いて戻す。前日と当日は手数料が高くなる。\n15. 列車が運休した場合、運賃と料金を全額払いもどす。\n16. 遅延で到着が2時間以上遅れた場合、特急料金を払いもどす。\n\n## 有効期間\n\n17. 乗車券の有効期間は、営業キロで決まる。距離が長いほど日数が増える。\n18. 有効期間を過ぎた券では乗車できない。途中下車は、有効期間内で、決められた駅でできる。\n",
-"reqName": "JR新幹線料金-要件.md",
-"gl": "# JR新幹線料金 業務用語集（検証用・再生成）\n\n出典：東日本旅客鉄道株式会社 旅客営業規則 第3条（用語の意義）、第65条（旅客運賃・料金の種類）。\n定義は出典にあるものだけを書く。出典に定義がない語は「出典に定義なし」と書く。階層図は付けない。\n\n- 乗車券類：乗車券、急行券、特別車両券、寝台券、コンパートメント券、座席指定券。\n- 指定券：乗車日と乗車列車を指定して発売する急行券、特別車両券、寝台券、コンパートメント券、座席指定券。\n- 未指定特急券：指定急行券のうち、乗車日・有効区間・列車群を指定し、座席の使用を条件としないで発売する特別急行券。\n- 急行列車：特別急行列車と普通急行列車。\n- 特別車両：旅客車のうち、特別な設備をした座席車であって、表示をしたもの。\n- 旅客運賃：出典に定義なし（種類として第65条に挙がる）。\n- 急行料金：特別急行料金と普通急行料金。特別急行料金には指定席・立席・自由席・特定特急料金がある。\n- 特別車両料金：出典に定義なし（種類として第65条に挙がる）。\n- 寝台料金：出典に定義なし（種類として第65条に挙がる）。\n- コンパートメント料金：出典に定義なし（種類として第65条に挙がる）。\n- 座席指定料金：出典に定義なし（種類として第65条に挙がる）。\n- 営業キロ：出典に定義なし。\n- 有効期間：出典に定義なし。\n",
-"glName": "JR新幹線料金-業務用語集.md"
-},
-{
-"id": "ec",
-"title": "EC書店",
-"req": "# EC書店 要件\n\n出典：ShelfSpace（https://github.com/singhtanishq/shelfspace、MIT License）のREADMEに書かれた業務の決まりを、自分の言葉で書き直したもの。出典の画面構成・モジュール構成・分類見出しは入れていない。並びは客の買い物の流れ順。\n\n## 買い物の流れ\n\n1. 客は本を検索・絞り込みできる。絞り込みはカテゴリ、著者、価格帯、評価、在庫の有無。並び替えは人気、新着、価格、評価、タイトル。\n2. 本には定価と販売価格があり、割引率が表示される。本の詳細には在庫状況が出る。\n3. 客は本をカートに入れる。カートは在庫をその場で確かめる。ログインしていない客のカートは端末に保持され、ログイン時にアカウントのカートへ合体する。合体時は数量を合算し、在庫を再確認する。\n4. 客はほしい物リストに本を保存し、後でカートへ移せる。\n5. カートでクーポンコードを使える。クーポンは割合割引か金額割引で、最低注文額、割引上限、使用回数上限、有効期限を持つ。割引額は上限を超えない。\n6. 送料は設定金額で、注文額がしきい値以上なら送料無料。税率は店舗設定で決まる。\n7. 注文確定時は、在庫を固定して再確認し、合計を再計算して、注文を一括で書き込む。在庫を超えて売ることはない。\n8. 支払い方法は代金引換、カード、UPI。代金引換は配達時に回収する。\n9. 注文：注文番号で1件ずつ区別する。1件の注文は、客、明細（本と数量と価格）、クーポン割引、送料、税、合計、配送先住所、支払い方法と支払い状態、注文状態を持つ。\n\n## 注文の進み方と取消\n\n10. 注文状態は pending → confirmed → processing → shipped → out for delivery → delivered の順に進む。許される遷移だけが選べる。\n11. 客が取消できるのは pending から processing の間だけ。取消すると在庫が戻り、返金される。\n12. 状態が変わるたびに注文履歴に記録され、客へ通知が届く。\n13. 注文ごとに請求書（PDF）を出せる。\n\n## 返品と交換\n\n14. 客が返品・交換を申し込めるのは delivered の後で、返品可能期間（設定値、例：14日）の中だけ。\n15. 返品・交換の申込みには、対象の注文、理由、希望（返金か交換か）が付く。申込み番号で1件ずつ区別する。\n16. 店は申込みを承認・却下・完了できる。返品が完了すると在庫が戻り、返金が精算される。交換が完了すると新しい本が発送される。\n17. 返品の状態が変わるたびに客へ通知が届く。\n\n## 店側の決まり\n\n18. 本はカテゴリ、著者、出版社を持つ。注文から参照されている本・カテゴリ等は削除できず、アーカイブする。\n19. 在庫は本ごとに、保管数、引当数、販売可能数を持つ。注文、取消、返品、手動調整のたびに、在庫の増減・理由・残高が台帳に記録される。\n20. 在庫がしきい値を下回ると低在庫として知らせる。\n21. レビューは購入済みの客だけが書ける。レビューの評価は本の平均評価に反映される。店はレビューを表示・非表示でき、平均は自動で更新される。\n22. 客は住所を複数保存でき、既定の住所を1つ決められる。注文確定時は既定の住所が選ばれている。\n23. 利用者には客と管理者の役割がある。管理者は利用者を無効化・再有効化できる。\n24. 店舗設定として、税率、送料、送料無料しきい値、返品可能期間、低在庫しきい値を変えられる。\n25. 管理者の操作はすべて監査ログに記録される（本の作成・更新・アーカイブ、カテゴリ変更、返品の判断、注文状態の遷移など）。\n",
-"reqName": "EC書店-要件.md",
-"gl": "# EC書店 業務用語集\n\n出典：ShelfSpace（MIT License）のREADME。定義は出典に書かれている内容だけを書き、出典に定義がない語は「出典に定義なし」とする。階層図は作らない（出典に階層の定義がないため）。\n\n| 用語 | 出典にある意味 |\n|---|---|\n| 本 | 販売する商品。カテゴリ、著者、出版社、ISBN、定価と販売価格、在庫を持つ |\n| カテゴリ | 本の分類。説明文を持つ |\n| 著者 | 出典に定義なし（本の属性として出てくる） |\n| 出版社 | 出典に定義なし（本の属性として出てくる） |\n| カート | 客が選んだ本と数量の集まり。在庫をその場で確かめる。未ログイン時は端末に保持され、ログイン時にアカウントのカートへ合体する |\n| ほしい物リスト | 客が保存した本の一覧。後でカートへ移せる |\n| クーポン | 割合割引か金額割引のコード。最低注文額、割引上限、使用回数上限、有効期限を持つ |\n| 注文 | 注文番号で区別される1件の買い物。明細、割引、送料、税、合計、配送先、支払い、状態を持つ |\n| 明細 | 注文の中の本と数量と価格の行（出典の line items） |\n| 注文状態 | pending → confirmed → processing → shipped → out for delivery → delivered の6段階 |\n| 取消 | 客が pending から processing の間に注文を取りやめること。在庫が戻り、返金される |\n| 返品 | delivered の後、返品可能期間の中に客が申し込むこと。完了すると在庫が戻り、返金が精算される |\n| 交換 | 返品の代わりに新しい本を発送すること |\n| 返品可能期間 | 返品を受け付ける日数。店舗設定で変えられる（例：14日） |\n| 在庫 | 本ごとの保管数、引当数、販売可能数 |\n| 引当数 | 注文のために確保されている数量（出典の reserved quantities） |\n| 在庫台帳 | 在庫の増減・理由・残高の記録。注文、取消、返品、手動調整のたびに書かれる |\n| 送料無料しきい値 | この注文額以上で送料が無料になる金額。店舗設定で変えられる |\n| 代金引換 | 配達時に代金を回収する支払い方法 |\n| レビュー | 購入済みの客だけが書ける評価。本の平均評価に反映される |\n| アーカイブ | 注文から参照されている本などを削除せずに引退させること |\n| 監査ログ | 管理者の操作すべての記録 |\n| 客 | 買い物をする利用者 |\n| 管理者 | 店側の操作をする利用者 |\n",
-"glName": "EC書店-業務用語集.md"
-},
-{
-"id": "rental",
-"title": "レンタカー料金",
-"req": "# レンタカー料金 要件（検証用）\n\n出典：大手レンタカー会社の公開料金・貸渡約款の一般的な決まりを、自分の言葉で書き直したもの。金額は会社・車種で変わるため、決まりの形を中心に書く。\n\n## 予約\n\n1. 予約は、出発店舗・返却店舗・出発日時・返却日時・車両クラスを指定して申し込む。\n2. 予約は、店舗が承諾した時点で成立する。\n3. 予約時間から1時間以上連絡なく来店しない場合、取消として扱うことがある。\n4. 予約を取り消すと、時期で取消手数料が変わる。乗車日の7日前まで無料、6日前から3日前は予定基本料金の20％、2日前と前日は30％、当日は50％。\n5. 予約した車両を貸せない場合、代替車両を用意する。代替を希望しない場合、取消手数料なしで取り消せる。\n\n## 料金の組み立て\n\n6. 基本料金は、車両クラスと借りている時間で決まる。6時間まで、12時間まで、24時間まで、以後1日ごと。\n7. 返却が遅れると、1時間ごとの超過料金がかかる。承諾なく遅れた場合、超過料金に加えて違約料がかかることがある。\n8. 料金は原則として出発時に前払いする。延長や超過で増えた分は返却時に精算する。\n9. 借りた店舗と違う店舗に返す乗り捨ては、事前申し込みが必要で、店舗間の距離で手数料が決まる。近い場合は無料のこともある。地域をまたぐ乗り捨てができない場合がある。\n\n## オプション・補償\n\n10. 免責補償は任意加入で、24時間ごとに料金がかかる。加入すると事故時の免責額が免除される。加入は出発前だけで、貸渡し後の加入・解約はできない。\n11. 免責補償に入らない場合、事故時に免責額（対物・車両それぞれ上限あり）を負担する。\n12. 事故や故障で車が使えなくなった場合、免責額とは別に、営業できない期間の補償（NOC）がかかる。自走して返せた場合と返せなかった場合で金額が違う。\n13. チャイルドシートなどのオプションは、1回ごと、または24時間ごとに料金がかかる。4WD指定も追加料金。\n14. 運転者は事前に登録し、全員の運転免許証を確認する。登録していない人は運転できない。\n\n## 貸渡しと返却\n\n15. 出発時に運転免許証を確認し、貸渡契約書に署名して料金を前払いする。\n16. 返却時は燃料を満タンにして返す。不足分は走行距離から換算して精算する。\n17. 延長は返却期限前に店舗の承諾がいる。承諾なく返却が遅れ、連絡も取れない場合、契約を解除して車両の返還を求める。\n18. 事故が起きたら、警察と店舗へ連絡する。補償の対象外になる使い方（無断延長、登録外の運転者、飲酒など）では補償が効かない。\n",
-"reqName": "レンタカー料金-要件.md",
-"gl": "# レンタカー料金 業務用語集（検証用）\n\n出典にある意味だけを書く。出典に定義がないものは「出典に定義なし」と書く。\n\n- 車両クラス：車の大きさ・種類の区分。基本料金はクラスで決まる。\n- 基本料金：車両クラスと借りている時間で決まる料金。\n- 超過料金：返却が遅れたときの時間ごとの追加料金。\n- 取消手数料：予約を取り消したときにかかる金額。時期で割合が変わる。\n- 乗り捨て：借りた店舗と違う店舗に返すこと。距離で手数料が決まる。\n- 免責補償：任意加入で、事故時の免責額を免除する制度。24時間ごとに料金。\n- 免責額：事故時に借りた人が負担する上限額。対物と車両で別。\n- NOC（ノンオペレーションチャージ）：事故・故障で車が営業できない期間の補償。\n- オプション：チャイルドシート、4WD指定などの追加サービス。\n- 貸渡契約：出発時に結ぶ、車を貸す契約。\n- 代替車両：予約車両を貸せないときに用意する別の車。\n- 登録運転者：事前に登録し免許証を確認した運転者。\n",
-"glName": "レンタカー料金-業務用語集.md"
-}
+ {
+  "id": "jr",
+  "title": "JR新幹線料金",
+  "requirements": {
+   "name": "JR新幹線料金 要件（検証用・再生成）",
+   "notes": [
+    "出典：JR旅客営業規則の公開情報を、自分の言葉で書き直したもの。文章・コードの転載はしない。"
+   ],
+   "sections": [
+    {
+     "heading": "料金の組み立て",
+     "items": [
+      "旅客運賃は、乗車区間の営業キロで決まる。区間が長いほど高くなる。",
+      "新幹線に乗る場合は、旅客運賃に特急料金を加える。",
+      "特急料金は、指定席・自由席・立席で金額が違う。指定席は座席を指定して発売し、自由席は座席の使用を条件としない。",
+      "繁忙期は指定席特急料金に加算し、閑散期は差し引く。期間は暦で決まる。",
+      "往復割引：往復の乗車券を買うと、片道の営業キロが一定以上で運賃が1割引になる。",
+      "団体割引：一定人数以上の団体は、運賃と料金が割引になる。人数と時期で割引率が変わる。",
+      "子ども料金は、大人の半額。端数は切り捨てる。",
+      "学割は、指定された学校の学生が割引証を使うと運賃が2割引になる。特急料金は割引にならない。"
+     ]
+    },
+    {
+     "heading": "券の種類と発売",
+     "items": [
+      "乗車券類は、乗車券、急行券、特別車両券、寝台券、コンパートメント券、座席指定券。",
+      "指定券は、乗車日と乗車列車を指定して発売する。発売は乗車日の1か月前の午前10時から。",
+      "未指定特急券は、乗車日・有効区間・列車群を指定し、座席の使用を条件としないで発売する。",
+      "座席指定券は、指定席の座席を1席ずつ割り当てる。同じ座席を二重に売ってはならない。"
+     ]
+    },
+    {
+     "heading": "変更と払いもどし",
+     "items": [
+      "指定券の変更は、発売箇所で1回だけできる。変更後の列車に空席がある場合に限る。",
+      "払いもどしは、乗車日の2日前までは手数料を引いて戻す。前日と当日は手数料が高くなる。",
+      "列車が運休した場合、運賃と料金を全額払いもどす。",
+      "遅延で到着が2時間以上遅れた場合、特急料金を払いもどす。"
+     ]
+    },
+    {
+     "heading": "有効期間",
+     "items": [
+      "乗車券の有効期間は、営業キロで決まる。距離が長いほど日数が増える。",
+      "有効期間を過ぎた券では乗車できない。途中下車は、有効期間内で、決められた駅でできる。"
+     ]
+    }
+   ]
+  },
+  "glossary": {
+   "name": "JR新幹線料金 業務用語集（検証用・再生成）",
+   "notes": [
+    "出典：東日本旅客鉄道株式会社 旅客営業規則 第3条（用語の意義）、第65条（旅客運賃・料金の種類）。",
+    "定義は出典にあるものだけを書く。出典に定義がない語は「出典に定義なし」と書く。階層図は付けない。"
+   ],
+   "terms": [
+    {
+     "term": "乗車券類",
+     "definition": "乗車券、急行券、特別車両券、寝台券、コンパートメント券、座席指定券。"
+    },
+    {
+     "term": "指定券",
+     "definition": "乗車日と乗車列車を指定して発売する急行券、特別車両券、寝台券、コンパートメント券、座席指定券。"
+    },
+    {
+     "term": "未指定特急券",
+     "definition": "指定急行券のうち、乗車日・有効区間・列車群を指定し、座席の使用を条件としないで発売する特別急行券。"
+    },
+    {
+     "term": "急行列車",
+     "definition": "特別急行列車と普通急行列車。"
+    },
+    {
+     "term": "特別車両",
+     "definition": "旅客車のうち、特別な設備をした座席車であって、表示をしたもの。"
+    },
+    {
+     "term": "旅客運賃",
+     "definition": "出典に定義なし（種類として第65条に挙がる）。"
+    },
+    {
+     "term": "急行料金",
+     "definition": "特別急行料金と普通急行料金。特別急行料金には指定席・立席・自由席・特定特急料金がある。"
+    },
+    {
+     "term": "特別車両料金",
+     "definition": "出典に定義なし（種類として第65条に挙がる）。"
+    },
+    {
+     "term": "寝台料金",
+     "definition": "出典に定義なし（種類として第65条に挙がる）。"
+    },
+    {
+     "term": "コンパートメント料金",
+     "definition": "出典に定義なし（種類として第65条に挙がる）。"
+    },
+    {
+     "term": "座席指定料金",
+     "definition": "出典に定義なし（種類として第65条に挙がる）。"
+    },
+    {
+     "term": "営業キロ",
+     "definition": "出典に定義なし。"
+    },
+    {
+     "term": "有効期間",
+     "definition": "出典に定義なし。"
+    }
+   ],
+   "layout": "list"
+  }
+ },
+ {
+  "id": "ec",
+  "title": "EC書店",
+  "requirements": {
+   "name": "EC書店 要件",
+   "notes": [
+    "出典：ShelfSpace（https://github.com/singhtanishq/shelfspace、MIT License）のREADMEに書かれた業務の決まりを、自分の言葉で書き直したもの。出典の画面構成・モジュール構成・分類見出しは入れていない。並びは客の買い物の流れ順。"
+   ],
+   "sections": [
+    {
+     "heading": "買い物の流れ",
+     "items": [
+      "客は本を検索・絞り込みできる。絞り込みはカテゴリ、著者、価格帯、評価、在庫の有無。並び替えは人気、新着、価格、評価、タイトル。",
+      "本には定価と販売価格があり、割引率が表示される。本の詳細には在庫状況が出る。",
+      "客は本をカートに入れる。カートは在庫をその場で確かめる。ログインしていない客のカートは端末に保持され、ログイン時にアカウントのカートへ合体する。合体時は数量を合算し、在庫を再確認する。",
+      "客はほしい物リストに本を保存し、後でカートへ移せる。",
+      "カートでクーポンコードを使える。クーポンは割合割引か金額割引で、最低注文額、割引上限、使用回数上限、有効期限を持つ。割引額は上限を超えない。",
+      "送料は設定金額で、注文額がしきい値以上なら送料無料。税率は店舗設定で決まる。",
+      "注文確定時は、在庫を固定して再確認し、合計を再計算して、注文を一括で書き込む。在庫を超えて売ることはない。",
+      "支払い方法は代金引換、カード、UPI。代金引換は配達時に回収する。",
+      "注文：注文番号で1件ずつ区別する。1件の注文は、客、明細（本と数量と価格）、クーポン割引、送料、税、合計、配送先住所、支払い方法と支払い状態、注文状態を持つ。"
+     ]
+    },
+    {
+     "heading": "注文の進み方と取消",
+     "items": [
+      "注文状態は pending → confirmed → processing → shipped → out for delivery → delivered の順に進む。許される遷移だけが選べる。",
+      "客が取消できるのは pending から processing の間だけ。取消すると在庫が戻り、返金される。",
+      "状態が変わるたびに注文履歴に記録され、客へ通知が届く。",
+      "注文ごとに請求書（PDF）を出せる。"
+     ]
+    },
+    {
+     "heading": "返品と交換",
+     "items": [
+      "客が返品・交換を申し込めるのは delivered の後で、返品可能期間（設定値、例：14日）の中だけ。",
+      "返品・交換の申込みには、対象の注文、理由、希望（返金か交換か）が付く。申込み番号で1件ずつ区別する。",
+      "店は申込みを承認・却下・完了できる。返品が完了すると在庫が戻り、返金が精算される。交換が完了すると新しい本が発送される。",
+      "返品の状態が変わるたびに客へ通知が届く。"
+     ]
+    },
+    {
+     "heading": "店側の決まり",
+     "items": [
+      "本はカテゴリ、著者、出版社を持つ。注文から参照されている本・カテゴリ等は削除できず、アーカイブする。",
+      "在庫は本ごとに、保管数、引当数、販売可能数を持つ。注文、取消、返品、手動調整のたびに、在庫の増減・理由・残高が台帳に記録される。",
+      "在庫がしきい値を下回ると低在庫として知らせる。",
+      "レビューは購入済みの客だけが書ける。レビューの評価は本の平均評価に反映される。店はレビューを表示・非表示でき、平均は自動で更新される。",
+      "客は住所を複数保存でき、既定の住所を1つ決められる。注文確定時は既定の住所が選ばれている。",
+      "利用者には客と管理者の役割がある。管理者は利用者を無効化・再有効化できる。",
+      "店舗設定として、税率、送料、送料無料しきい値、返品可能期間、低在庫しきい値を変えられる。",
+      "管理者の操作はすべて監査ログに記録される（本の作成・更新・アーカイブ、カテゴリ変更、返品の判断、注文状態の遷移など）。"
+     ]
+    }
+   ]
+  },
+  "glossary": {
+   "name": "EC書店 業務用語集",
+   "notes": [
+    "出典：ShelfSpace（MIT License）のREADME。定義は出典に書かれている内容だけを書き、出典に定義がない語は「出典に定義なし」とする。階層図は作らない（出典に階層の定義がないため）。"
+   ],
+   "terms": [
+    {
+     "term": "本",
+     "definition": "販売する商品。カテゴリ、著者、出版社、ISBN、定価と販売価格、在庫を持つ"
+    },
+    {
+     "term": "カテゴリ",
+     "definition": "本の分類。説明文を持つ"
+    },
+    {
+     "term": "著者",
+     "definition": "出典に定義なし（本の属性として出てくる）"
+    },
+    {
+     "term": "出版社",
+     "definition": "出典に定義なし（本の属性として出てくる）"
+    },
+    {
+     "term": "カート",
+     "definition": "客が選んだ本と数量の集まり。在庫をその場で確かめる。未ログイン時は端末に保持され、ログイン時にアカウントのカートへ合体する"
+    },
+    {
+     "term": "ほしい物リスト",
+     "definition": "客が保存した本の一覧。後でカートへ移せる"
+    },
+    {
+     "term": "クーポン",
+     "definition": "割合割引か金額割引のコード。最低注文額、割引上限、使用回数上限、有効期限を持つ"
+    },
+    {
+     "term": "注文",
+     "definition": "注文番号で区別される1件の買い物。明細、割引、送料、税、合計、配送先、支払い、状態を持つ"
+    },
+    {
+     "term": "明細",
+     "definition": "注文の中の本と数量と価格の行（出典の line items）"
+    },
+    {
+     "term": "注文状態",
+     "definition": "pending → confirmed → processing → shipped → out for delivery → delivered の6段階"
+    },
+    {
+     "term": "取消",
+     "definition": "客が pending から processing の間に注文を取りやめること。在庫が戻り、返金される"
+    },
+    {
+     "term": "返品",
+     "definition": "delivered の後、返品可能期間の中に客が申し込むこと。完了すると在庫が戻り、返金が精算される"
+    },
+    {
+     "term": "交換",
+     "definition": "返品の代わりに新しい本を発送すること"
+    },
+    {
+     "term": "返品可能期間",
+     "definition": "返品を受け付ける日数。店舗設定で変えられる（例：14日）"
+    },
+    {
+     "term": "在庫",
+     "definition": "本ごとの保管数、引当数、販売可能数"
+    },
+    {
+     "term": "引当数",
+     "definition": "注文のために確保されている数量（出典の reserved quantities）"
+    },
+    {
+     "term": "在庫台帳",
+     "definition": "在庫の増減・理由・残高の記録。注文、取消、返品、手動調整のたびに書かれる"
+    },
+    {
+     "term": "送料無料しきい値",
+     "definition": "この注文額以上で送料が無料になる金額。店舗設定で変えられる"
+    },
+    {
+     "term": "代金引換",
+     "definition": "配達時に代金を回収する支払い方法"
+    },
+    {
+     "term": "レビュー",
+     "definition": "購入済みの客だけが書ける評価。本の平均評価に反映される"
+    },
+    {
+     "term": "アーカイブ",
+     "definition": "注文から参照されている本などを削除せずに引退させること"
+    },
+    {
+     "term": "監査ログ",
+     "definition": "管理者の操作すべての記録"
+    },
+    {
+     "term": "客",
+     "definition": "買い物をする利用者"
+    },
+    {
+     "term": "管理者",
+     "definition": "店側の操作をする利用者"
+    }
+   ],
+   "layout": "table",
+   "columns": [
+    "用語",
+    "出典にある意味"
+   ]
+  }
+ },
+ {
+  "id": "rental",
+  "title": "レンタカー料金",
+  "requirements": {
+   "name": "レンタカー料金 要件（検証用）",
+   "notes": [
+    "出典：大手レンタカー会社の公開料金・貸渡約款の一般的な決まりを、自分の言葉で書き直したもの。金額は会社・車種で変わるため、決まりの形を中心に書く。"
+   ],
+   "sections": [
+    {
+     "heading": "予約",
+     "items": [
+      "予約は、出発店舗・返却店舗・出発日時・返却日時・車両クラスを指定して申し込む。",
+      "予約は、店舗が承諾した時点で成立する。",
+      "予約時間から1時間以上連絡なく来店しない場合、取消として扱うことがある。",
+      "予約を取り消すと、時期で取消手数料が変わる。乗車日の7日前まで無料、6日前から3日前は予定基本料金の20％、2日前と前日は30％、当日は50％。",
+      "予約した車両を貸せない場合、代替車両を用意する。代替を希望しない場合、取消手数料なしで取り消せる。"
+     ]
+    },
+    {
+     "heading": "料金の組み立て",
+     "items": [
+      "基本料金は、車両クラスと借りている時間で決まる。6時間まで、12時間まで、24時間まで、以後1日ごと。",
+      "返却が遅れると、1時間ごとの超過料金がかかる。承諾なく遅れた場合、超過料金に加えて違約料がかかることがある。",
+      "料金は原則として出発時に前払いする。延長や超過で増えた分は返却時に精算する。",
+      "借りた店舗と違う店舗に返す乗り捨ては、事前申し込みが必要で、店舗間の距離で手数料が決まる。近い場合は無料のこともある。地域をまたぐ乗り捨てができない場合がある。"
+     ]
+    },
+    {
+     "heading": "オプション・補償",
+     "items": [
+      "免責補償は任意加入で、24時間ごとに料金がかかる。加入すると事故時の免責額が免除される。加入は出発前だけで、貸渡し後の加入・解約はできない。",
+      "免責補償に入らない場合、事故時に免責額（対物・車両それぞれ上限あり）を負担する。",
+      "事故や故障で車が使えなくなった場合、免責額とは別に、営業できない期間の補償（NOC）がかかる。自走して返せた場合と返せなかった場合で金額が違う。",
+      "チャイルドシートなどのオプションは、1回ごと、または24時間ごとに料金がかかる。4WD指定も追加料金。",
+      "運転者は事前に登録し、全員の運転免許証を確認する。登録していない人は運転できない。"
+     ]
+    },
+    {
+     "heading": "貸渡しと返却",
+     "items": [
+      "出発時に運転免許証を確認し、貸渡契約書に署名して料金を前払いする。",
+      "返却時は燃料を満タンにして返す。不足分は走行距離から換算して精算する。",
+      "延長は返却期限前に店舗の承諾がいる。承諾なく返却が遅れ、連絡も取れない場合、契約を解除して車両の返還を求める。",
+      "事故が起きたら、警察と店舗へ連絡する。補償の対象外になる使い方（無断延長、登録外の運転者、飲酒など）では補償が効かない。"
+     ]
+    }
+   ]
+  },
+  "glossary": {
+   "name": "レンタカー料金 業務用語集（検証用）",
+   "notes": [
+    "出典にある意味だけを書く。出典に定義がないものは「出典に定義なし」と書く。"
+   ],
+   "terms": [
+    {
+     "term": "車両クラス",
+     "definition": "車の大きさ・種類の区分。基本料金はクラスで決まる。"
+    },
+    {
+     "term": "基本料金",
+     "definition": "車両クラスと借りている時間で決まる料金。"
+    },
+    {
+     "term": "超過料金",
+     "definition": "返却が遅れたときの時間ごとの追加料金。"
+    },
+    {
+     "term": "取消手数料",
+     "definition": "予約を取り消したときにかかる金額。時期で割合が変わる。"
+    },
+    {
+     "term": "乗り捨て",
+     "definition": "借りた店舗と違う店舗に返すこと。距離で手数料が決まる。"
+    },
+    {
+     "term": "免責補償",
+     "definition": "任意加入で、事故時の免責額を免除する制度。24時間ごとに料金。"
+    },
+    {
+     "term": "免責額",
+     "definition": "事故時に借りた人が負担する上限額。対物と車両で別。"
+    },
+    {
+     "term": "NOC（ノンオペレーションチャージ）",
+     "definition": "事故・故障で車が営業できない期間の補償。"
+    },
+    {
+     "term": "オプション",
+     "definition": "チャイルドシート、4WD指定などの追加サービス。"
+    },
+    {
+     "term": "貸渡契約",
+     "definition": "出発時に結ぶ、車を貸す契約。"
+    },
+    {
+     "term": "代替車両",
+     "definition": "予約車両を貸せないときに用意する別の車。"
+    },
+    {
+     "term": "登録運転者",
+     "definition": "事前に登録し免許証を確認した運転者。"
+    }
+   ],
+   "layout": "list"
+  }
+ }
 ];
-function templateOf() { return TEMPLATES.find((t) => t.req === S.req && t.gl === S.gl) || null; }
+// 要件のデータ → AI に渡す要件の文（見出し・出典・番号付きの項目。番号は通し）
+function templateRequirements(t) {
+  const d = t.requirements, parts = ["# " + d.name, d.notes.join("\n")];
+  let n = 0;
+  for (const sec of d.sections) { parts.push("## " + sec.heading); parts.push(sec.items.map((x) => ++n + ". " + x).join("\n")); }
+  return parts.join("\n\n") + "\n";
+}
+// 用語集のデータ → AI に渡す用語集の文（1行1語、または用語と定義の2列の表）
+function templateGlossary(t) {
+  const d = t.glossary;
+  const rows = d.layout === "table"
+    ? ["| " + d.columns.join(" | ") + " |", "|---|---|"].concat(d.terms.map((x) => "| " + x.term + " | " + x.definition + " |"))
+    : d.terms.map((x) => "- " + x.term + "：" + x.definition);
+  return ["# " + d.name, d.notes.join("\n"), rows.join("\n")].join("\n\n") + "\n";
+}
+function templateById(id) { return TEMPLATES.find((t) => t.id === id) || null; }
+function templateOf() { return templateById(S.tpl); }
+// テンプレートを入力に設定する（要件・用語集の文はデータから組み立てて、プロンプトとチェックに使う。保存には題材の印だけを残す）
+function useTemplate(s, t) { s.tpl = t.id; s.req = templateRequirements(t); s.gl = templateGlossary(t); s.reqName = ""; s.glName = ""; }
 function renderTemplates() {
   const box = $("tpl-box"); box.textContent = "";
   const cur = templateOf();
   for (const t of TEMPLATES) box.appendChild(el("button", { class: "btn sub small", type: "button", text: t.title, "aria-pressed": cur === t ? "true" : "false", onclick: () => pickTemplate(t) }));
+  renderTemplateView();
+}
+// テンプレートの内容を読むための表示：要件は見出しごとの箇条書き、用語集は用語と定義の並び。
+// ファイルの形（見出し記号・番号・表の区切り）は出さず、まとめてコピーするボタンも付けない
+function renderTemplateView() {
+  let v = $("tpl-view"); const t = templateOf(); v.textContent = "";
+  if (!t) { v.hidden = true; return; }
+  v.hidden = false;
+  const r = t.requirements, g = t.glossary;
+  const dt = el("details", { open: true }); v.appendChild(dt); v = dt;
+  v.appendChild(el("summary", { class: "tplsum", text: "テンプレート「" + t.title + "」の内容（要件 " + r.sections.reduce((a, x) => a + x.items.length, 0) + " 項目・用語 " + g.terms.length + " 語）" }));
+  v.appendChild(el("p", { class: "hint", text: "読むための表示です。この内容で、そのまま工程に進めます。" }));
+  v.appendChild(el("h4", { text: "要件" }));
+  v.appendChild(el("p", { class: "hint", text: r.notes.join(" ") }));
+  for (const sec of r.sections) { v.appendChild(el("h5", { text: sec.heading })); v.appendChild(el("ul", { class: "tplreq" }, sec.items.map((it) => el("li", { text: it })))); }
+  v.appendChild(el("h4", { text: "業務用語集（" + g.terms.length + " 語）" }));
+  v.appendChild(el("p", { class: "hint", text: g.notes.join(" ") }));
+  v.appendChild(el("dl", { class: "tplterms" }, g.terms.flatMap((x) => [el("dt", { text: x.term }), el("dd", { text: x.definition })])));
+  v.appendChild(el("div", { class: "row" }, [el("button", { class: "btn", type: "button", id: "tpl-go", text: $("b-start").textContent, onclick: () => { $("b-start").click(); const m = $("m-input"); if (S.view === "input" && m.textContent) m.scrollIntoView({ block: "center" }); } })]));
 }
 function pickTemplate(t) {
   if (templateOf() === t) return;
   const apply = () => {
-    S.req = t.req; S.reqName = t.reqName; S.gl = t.gl; S.glName = t.glName; S.title = t.title; S.titleAuto = true; $("f-title").value = S.title;
+    useTemplate(S, t); S.title = t.title; S.titleAuto = true; $("f-title").value = S.title;
     $("m-req").textContent = ""; $("m-req").className = "msg";
     const m = $("m-tpl"); m.textContent = "テンプレート「" + t.title + "」の要件と業務用語集を読み込みました。題材名も「" + t.title + "」にしました。下の「工程1へ進む」で始められます。"; m.className = "msg ok";
     afterInput("req", "gl");
@@ -1077,7 +1511,9 @@ function nextSplitView() { const id = BATCH_ORDER.find((x) => !passed(x)); retur
 function showMode() {
   $("mode-split").checked = S.mode !== "batch"; $("mode-batch").checked = S.mode === "batch";
   const nx = nextSplitView();
+  const go1 = $("tpl-go");
   $("b-start").textContent = S.mode === "batch" ? "一括の画面へ進む" : nx === "s1" ? "工程1へ進む" : nx === "result" ? "結果画面へ進む" : "続き（" + STEPS.find((s) => s.id === nx).nav.split(" ")[0] + "）へ進む";
+  if (go1) go1.textContent = $("b-start").textContent;
 }
 // 一括 → 分割の引き継ぎ：一括の貼り戻しを工程の順にチェックし、問題・確認のない工程は「済み」にする。
 // 問題・確認のある最初の工程で止め、そこから分割モードで続ける（その後ろの工程にも一括の結果を入れておく）
@@ -1666,7 +2102,7 @@ function renderResult() {
 // ===================== 書き出し・読み込み・やり直し =====================
 $("b-export").addEventListener("click", () => {
   const steps = {}; for (const s of STEPS) { const x = S.steps[s.id]; steps[s.id] = { paste: x.paste, accepted: x.accepted, ignored: x.ignored, sig: x.sig }; }
-  const text = JSON.stringify({ app: "ddd-maker", version: 1, exportedAt: new Date().toISOString(), state: { title: S.title, titleAuto: S.titleAuto, req: S.req, reqName: S.reqName, gl: S.gl, glName: S.glName, mode: S.mode, basis: S.basis, batch: S.batch, view: S.view, acks: S.acks, steps } }, null, 2);
+  const text = JSON.stringify({ app: "ddd-maker", version: 1, exportedAt: new Date().toISOString(), state: Object.assign({ title: S.title, titleAuto: S.titleAuto }, inputForSave(), { mode: S.mode, basis: S.basis, batch: S.batch, view: S.view, acks: S.acks, steps }) }, null, 2);
   const d = new Date(), p = (n) => String(n).padStart(2, "0");
   const name = "ddd_" + (S.title.trim().replace(/[\\/:*?"<>|\s]+/g, "_").slice(0, 30) || "work") + "_" + d.getFullYear() + p(d.getMonth() + 1) + p(d.getDate()) + ".json";
   const url = URL.createObjectURL(new Blob([text], { type: "application/json" }));
