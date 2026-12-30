@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <!--
-  DDDメーカー v1.9.0
+  DDDメーカー v1.9.1
   Copyright (c) 2026 たもんIT研究所
   本ツールの改変・再配布・販売を禁止します。商用利用には正式版ライセンス（有料版の購入）が必要です。無保証です。
 -->
@@ -171,7 +171,7 @@ footer .visits { margin-top: 6px; overflow-wrap: anywhere; }
   <!-- 結果画面 -->
   <section id="v-result" hidden></section>
 </main>
-<footer>入力した内容は自分のブラウザ（localStorage）の中にだけ保存され、要件・用語集・AIの答えを外部へ送ることはありません。貼り戻した内容は表示とチェックだけに使い、実行はしません。<br>公開版では、訪問数の計測のため、ページ表示情報だけをGoatCounterへ送信します。<br><span class="appver">DDDメーカー v1.9.0</span><br>Copyright (c) 2026 たもんIT研究所<br>本ツールの改変・再配布・販売を禁止します。商用利用には正式版ライセンス（有料版の購入）が必要です。無保証です。<div id="visits" class="visits" hidden></div></footer>
+<footer>入力した内容は自分のブラウザ（localStorage）の中にだけ保存され、要件・用語集・AIの答えを外部へ送ることはありません。貼り戻した内容は表示とチェックだけに使い、実行はしません。<br>公開版では、訪問数の計測のため、ページ表示情報だけをGoatCounterへ送信します。<br><span class="appver">DDDメーカー v1.9.1</span><br>Copyright (c) 2026 たもんIT研究所<br>本ツールの改変・再配布・販売を禁止します。商用利用には正式版ライセンス（有料版の購入）が必要です。無保証です。<div id="visits" class="visits" hidden></div></footer>
 <div id="fig-modal" class="figmodal" hidden role="dialog" aria-modal="true" aria-labelledby="fig-title"><div class="figbox"><div class="figbar"><b id="fig-title">完成イメージ</b><button type="button" class="btn sub small" id="fig-close">閉じる</button></div><div class="figscroll" id="fig-big"></div><p class="hint figfoot">この図は完成例です。AIの答えは回によって少し変わります。</p></div></div>
 
 <script>
@@ -221,9 +221,9 @@ function sanitize(o) {
   s.reqName = typeof o.reqName === "string" ? o.reqName : "";
   s.glName = typeof o.glName === "string" ? o.glName : "";
   s.titleAuto = typeof o.titleAuto === "boolean" ? o.titleAuto : !s.title;
-  // テンプレートは題材の印（tpl）から要件・用語集を組み立て直す。前の版で文のまま保存したものも、テンプレートと同じ文なら印に直す
+  // テンプレートは題材の印（tpl）から要件・用語集を組み立て直す。前の版で文のまま保存したものも、テンプレートと同じ文なら印に直す（直す前の言い回しは、その版のテンプレートのファイル名のときだけ）
   const tp = typeof o.tpl === "string" ? templateById(o.tpl) : null;
-  const same = tp || TEMPLATES.find((t) => s.req === templateRequirements(t) && s.gl === templateGlossary(t));
+  const same = tp || templateOfText(s.req, s.gl, s.reqName, s.glName);
   if (same) useTemplate(s, same);
   s.mode = o.mode === "batch" ? "batch" : "split";
   s.basis = typeof o.basis === "string" ? o.basis : "";
@@ -1433,6 +1433,21 @@ function templateGlossary(t) {
   return ["# " + d.name, d.notes.join("\n"), rows.join("\n")].join("\n\n") + "\n";
 }
 function templateById(id) { return TEMPLATES.find((t) => t.id === id) || null; }
+// テンプレートの文を直す前の言い回し（v1.3.0・v1.4.0 は、選んだテンプレートを題材の印でなく、文とファイル名のまま保存していた）。
+// 保存された文が今の文をこの言い回しに戻したものと同じで、ファイル名もその版がテンプレートに付けた名前なら、そのテンプレートとして復元する。
+// ファイル名まで見るのは、正式版で自分のファイルとして読み込んだ同じ文を、テンプレートに置き換えないため
+const TEMPLATE_PAST = [
+  { id: "rental", now: "出発日の7日前まで無料", past: "乗車日の7日前まで無料", reqName: "レンタカー料金-要件.md", glName: "レンタカー料金-業務用語集.md" }, // v1.6.1 で直した要件4
+];
+function templateOfText(req, gl, reqName, glName) {
+  for (const t of TEMPLATES) {
+    const r = templateRequirements(t), g = templateGlossary(t);
+    if (gl !== g) continue;
+    if (req === r) return t;
+    for (const x of TEMPLATE_PAST) if (x.id === t.id && reqName === x.reqName && glName === x.glName && r.includes(x.now) && req === r.split(x.now).join(x.past)) return t;
+  }
+  return null;
+}
 function templateOf() { return templateById(S.tpl); }
 // テンプレートを入力に設定する（要件・用語集の文はデータから組み立てて、プロンプトとチェックに使う。保存には題材の印だけを残す）
 function useTemplate(s, t) { s.tpl = t.id; s.req = templateRequirements(t); s.gl = templateGlossary(t); s.reqName = ""; s.glName = ""; }
