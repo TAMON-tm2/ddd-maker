@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <!--
-  DDDメーカー v1.9.1
+  DDDメーカー v1.10.0
   Copyright (c) 2026 たもんIT研究所
   本ツールの改変・再配布・販売を禁止します。商用利用には正式版ライセンス（有料版の購入）が必要です。無保証です。
 -->
@@ -93,6 +93,9 @@ footer .visits { margin-top: 6px; overflow-wrap: anywhere; }
 .tplfig .figthumb:hover, .tplfig .figthumb:focus-visible { border-color: var(--accent); }
 .tplfig .figthumb svg { display: block; width: 100%; height: auto; }
 .tplfig .figtap { margin: 2px 0 0; }
+.tplfig .figtabs { display: flex; gap: 6px; margin: 2px 0 6px; }
+.tplfig .figtabs button.btn.small { width: auto; flex: none; white-space: nowrap; }
+.tplfig .figtabs button.btn.sub[aria-pressed="true"] { background: var(--accent); color: var(--accent-t); }
 .tplfig p.hint { margin: 2px 0 0; }
 .figmodal { position: fixed; inset: 0; z-index: 50; background: rgba(38,49,59,.55); display: flex; align-items: center; justify-content: center; padding: 12px; }
 .figmodal[hidden] { display: none; }
@@ -129,7 +132,8 @@ footer .visits { margin-top: 6px; overflow-wrap: anywhere; }
       <label>要件</label>
       <div class="loaded"><span class="fname" id="n-req">まだ選んでいません</span></div>
       <div id="tpl-fig" class="tplfig" hidden>
-        <div class="figlabel">完成イメージ</div>
+        <div class="figlabel" id="fig-label">完成イメージ</div>
+        <div class="figtabs" role="group" aria-labelledby="fig-label"><button type="button" class="btn sub small" id="fig-k-cls" aria-pressed="true">クラス図</button><button type="button" class="btn sub small" id="fig-k-er" aria-pressed="false">ER図</button></div>
         <button type="button" class="figthumb" id="fig-open" aria-label="完成イメージを拡大して見る"></button>
         <div class="hint figtap">クリックで拡大</div>
         <p class="hint">この図は完成例です。AIの答えは回によって少し変わります。</p>
@@ -171,7 +175,7 @@ footer .visits { margin-top: 6px; overflow-wrap: anywhere; }
   <!-- 結果画面 -->
   <section id="v-result" hidden></section>
 </main>
-<footer>入力した内容は自分のブラウザ（localStorage）の中にだけ保存され、要件・用語集・AIの答えを外部へ送ることはありません。貼り戻した内容は表示とチェックだけに使い、実行はしません。<br>公開版では、訪問数の計測のため、ページ表示情報だけをGoatCounterへ送信します。<br><span class="appver">DDDメーカー v1.9.1</span><br>Copyright (c) 2026 たもんIT研究所<br>本ツールの改変・再配布・販売を禁止します。商用利用には正式版ライセンス（有料版の購入）が必要です。無保証です。<div id="visits" class="visits" hidden></div></footer>
+<footer>入力した内容は自分のブラウザ（localStorage）の中にだけ保存され、要件・用語集・AIの答えを外部へ送ることはありません。貼り戻した内容は表示とチェックだけに使い、実行はしません。<br>公開版では、訪問数の計測のため、ページ表示情報だけをGoatCounterへ送信します。<br><span class="appver">DDDメーカー v1.10.0</span><br>Copyright (c) 2026 たもんIT研究所<br>本ツールの改変・再配布・販売を禁止します。商用利用には正式版ライセンス（有料版の購入）が必要です。無保証です。<div id="visits" class="visits" hidden></div></footer>
 <div id="fig-modal" class="figmodal" hidden role="dialog" aria-modal="true" aria-labelledby="fig-title"><div class="figbox"><div class="figbar"><b id="fig-title">完成イメージ</b><button type="button" class="btn sub small" id="fig-close">閉じる</button></div><div class="figscroll" id="fig-big"></div><p class="hint figfoot">この図は完成例です。AIの答えは回によって少し変わります。</p></div></div>
 
 <script>
@@ -1603,6 +1607,123 @@ const FIGURES = {
     ],
   },
 };
+// 完成イメージの概念ER図。名前と分け方はクラス図にそろえる。継承は、アプリの図のプロンプトと同じく、下位のエンティティを上位へ継承の線で結ぶ。
+// 列の行：「PK」は主キー、「FK」は外部キー、「PK・FK」は両方（下位は上位と同じ主キー）。区分の値・状態は列に値を添える
+const FIGURES_ER = {
+  jr: {
+    kind: "er", w: 1200, h: 900, title: "JR新幹線料金の完成イメージ（ER図）",
+    groups: [[20, 48, 600, 330, "集約：券種"], [20, 398, 600, 340, "集約：運賃・料金の規則"], [650, 420, 530, 260, "集約：払いもどし"]],
+    classes: [
+      ["kind", "乗車券類", "res", 225, 84, 190, ["PK 券種ID", "券種名"]],
+      ["jo", "乗車券", "res", 36, 180, 200, ["PK・FK 券種ID", "有効期間（営業キロで決まる）"]],
+      ["shitei", "指定券", "res", 330, 180, 240, ["PK・FK 券種ID", "発売開始：1か月前の午前10時"]],
+      ["zaseki", "座席指定券", "res", 245, 280, 180, ["PK・FK 券種ID"]],
+      ["mishitei", "未指定特急券", "res", 440, 280, 175, ["PK・FK 券種ID", "列車群・有効区間"]],
+      ["unchin", "旅客運賃", "res", 36, 434, 190, ["PK 旅客運賃ID", "営業キロ・運賃"]],
+      ["tokkyu", "特急料金", "res", 330, 434, 240, ["PK 特急料金ID", "座席区分（区分の値）：立席", "金額"]],
+      ["shiteiseki", "指定席特急料金", "res", 236, 550, 215, ["PK・FK 特急料金ID", "繁忙期の加算・閑散期の差し引き"]],
+      ["jiyuseki", "自由席特急料金", "res", 462, 550, 152, ["PK・FK 特急料金ID"]],
+      ["ofuku", "往復割引", "res", 32, 640, 140, ["PK 往復割引ID", "運賃の1割引", "片道の営業キロ"]],
+      ["dantai", "団体割引", "res", 178, 640, 140, ["PK 団体割引ID", "人数・時期", "割引率"]],
+      ["gakuwari", "学割", "res", 324, 640, 140, ["PK 学割ID", "運賃の2割引"]],
+      ["kodomo", "子ども料金", "res", 470, 640, 140, ["PK 子ども料金ID", "大人の半額", "端数は切り捨て"]],
+      ["hatsubai", "発売", "tx", 670, 84, 250, ["PK 発売ID", "FK 券種ID", "乗車日・乗車列車", "状態：発売済→変更済→払いもどし済"]],
+      ["henko", "指定券の変更", "tx", 976, 84, 190, ["PK 変更ID", "FK 発売ID", "変更後の列車"]],
+      ["wariate", "座席の割当", "tx", 900, 230, 266, ["PK 割当ID", "FK 発売ID", "列車・乗車日・座席（重ならない）"]],
+      ["harai", "払いもどし", "tx", 790, 456, 270, ["PK 払いもどしID", "FK 発売ID", "手数料・払いもどし額"]],
+      ["unkyu", "運休時の払いもどし", "tx", 668, 580, 240, ["PK・FK 払いもどしID", "運賃と料金を全額"]],
+      ["chien", "遅延時の払いもどし", "tx", 926, 580, 240, ["PK・FK 払いもどしID", "到着の遅れ：2時間以上"]],
+    ],
+    edges: [
+      ["jo", "kind", "inh"], ["shitei", "kind", "inh"], ["zaseki", "shitei", "inh"], ["mishitei", "shitei", "inh"],
+      ["shiteiseki", "tokkyu", "inh"], ["jiyuseki", "tokkyu", "inh"],
+      ["unkyu", "harai", "inh"], ["chien", "harai", "inh"],
+      ["hatsubai", "kind", "as", "*", "1", "券種"],
+      ["henko", "hatsubai", "as", "0..1", "1"],
+      ["wariate", "hatsubai", "as", "0..1", "1"],
+      ["harai", "hatsubai", "as", "0..1", "1", "", [[760, 300]]],
+    ],
+  },
+  ec: {
+    kind: "er", w: 1200, h: 940, title: "EC書店の完成イメージ（ER図）", legend: [40, 800],
+    groups: [[650, 48, 530, 230, "集約：注文"], [650, 410, 530, 255, "集約：返品・交換の申込み"], [650, 680, 530, 135, "集約：在庫"]],
+    classes: [
+      ["kanri", "管理者", "res", 30, 84, 170, ["PK・FK 利用者ID"]],
+      ["kyaku", "客", "res", 250, 84, 200, ["PK・FK 利用者ID", "住所（複数・既定は1つ）"]],
+      ["user", "利用者", "res", 130, 200, 200, ["PK 利用者ID", "役割：客／管理者", "有効・無効"]],
+      ["coupon", "クーポン", "res", 375, 190, 250, ["PK クーポンコード", "割引の種類（区分の値）：割合／金額", "最低注文額・割引上限", "使用回数上限・有効期限"]],
+      ["hon", "本", "res", 40, 340, 230, ["PK ISBN", "FK カテゴリID", "定価・販売価格・割引率", "平均評価"]],
+      ["cat", "カテゴリ", "res", 340, 340, 170, ["PK カテゴリID", "説明"]],
+      ["setting", "店舗設定", "res", 340, 600, 270, ["PK 店舗設定ID", "税率・送料・送料無料しきい値", "返品可能期間・低在庫しきい値"]],
+      ["chumon", "注文", "tx", 664, 84, 290, ["PK 注文番号", "FK 利用者ID（客）", "FK クーポンコード", "送料・税・合計・配送先住所", "支払い方法（区分の値）：", "　代金引換／カード／UPI", "支払い状態", "注文状態：pending→…→delivered"]],
+      ["meisai", "明細", "tx", 990, 96, 175, ["PK・FK 注文番号", "PK 明細番号", "FK ISBN", "数量・価格"]],
+      ["torikeshi", "取消", "tx", 664, 300, 240, ["PK 取消ID", "FK 注文番号", "在庫が戻り、返金される"]],
+      ["cart", "カート", "tx", 940, 300, 225, ["PK カートID", "本と数量", "ログイン時に合体する"]],
+      ["moushikomi", "返品・交換の申込み", "tx", 780, 446, 290, ["PK 申込み番号", "FK 注文番号", "理由・希望", "状態：申込済→承認／却下→完了"]],
+      ["henpin", "返品", "tx", 668, 580, 240, ["PK・FK 申込み番号", "返金の精算"]],
+      ["kokan", "交換", "tx", 926, 580, 240, ["PK・FK 申込み番号", "新しい本の発送"]],
+      ["zaiko", "在庫", "tx", 664, 716, 230, ["PK・FK ISBN", "保管数・引当数・販売可能数"]],
+      ["daicho", "在庫台帳", "tx", 940, 716, 225, ["PK・FK ISBN", "PK 行番号", "増減・理由・残高"]],
+      ["review", "レビュー", "tx", 664, 832, 260, ["PK レビューID", "FK ISBN", "評価"]],
+    ],
+    edges: [
+      ["hon", "cat", "as", "*", "1"],
+      ["kanri", "user", "inh"], ["kyaku", "user", "inh"],
+      ["meisai", "chumon", "as", "1..*", "1"],
+      ["meisai", "hon", "as", "*", "1", "", [[1077, 64], [645, 64], [645, 324], [155, 324]]],
+      ["chumon", "kyaku", "as", "*", "1"],
+      ["chumon", "coupon", "as", "*", "0..1"],
+      ["torikeshi", "chumon", "as", "0..1", "1"],
+      ["moushikomi", "chumon", "as", "*", "1", "", [[922, 350]]],
+      ["henpin", "moushikomi", "inh"], ["kokan", "moushikomi", "inh"],
+      ["daicho", "zaiko", "as", "*", "1"],
+      ["zaiko", "hon", "as", "1", "1", "", [[628, 751], [628, 470], [155, 470]]],
+      ["review", "hon", "as", "*", "1", "", [[642, 875], [642, 500], [100, 500]]],
+    ],
+  },
+  rental: {
+    kind: "er", w: 1200, h: 960, title: "レンタカー料金の完成イメージ（ER図）", legend: [650, 820],
+    note: "契約の運転者・契約のオプションは、多対多の関係を表すために足した中間のエンティティです",
+    groups: [[20, 200, 380, 530, "集約：料金・補償の規則"], [650, 250, 530, 285, "集約：貸渡契約"]],
+    classes: [
+      ["kihon", "基本料金", "res", 36, 236, 350, ["PK 基本料金ID", "FK 車両クラスID", "時間の区切り：6・12・24時間・以後1日", "金額"]],
+      ["choka", "超過料金", "res", 36, 356, 350, ["PK 超過料金ID", "1時間ごとの金額・違約料"]],
+      ["torikeshiryo", "取消手数料", "res", 36, 442, 350, ["PK 取消手数料ID", "時期：7日前まで／6〜3日前／2日前・前日／当日", "割合：無料／20％／30％／50％"]],
+      ["norisute", "乗り捨て手数料", "res", 36, 545, 350, ["PK 乗り捨て手数料ID", "店舗間の距離・金額"]],
+      ["mensekigaku", "免責額", "res", 36, 631, 165, ["PK 免責額ID", "対物・車両の別", "上限額"]],
+      ["noc", "NOC", "res", 212, 631, 174, ["PK NOC_ID", "自走で返せたか", "金額"]],
+      ["sharyo", "車両クラス", "res", 420, 84, 190, ["PK 車両クラスID", "クラス名"]],
+      ["tenpo", "店舗", "res", 420, 190, 190, ["PK 店舗ID", "店舗名"]],
+      ["unten", "登録運転者", "res", 420, 300, 190, ["PK 運転者ID", "運転免許証の確認"]],
+      ["menseki", "免責補償", "res", 420, 400, 190, ["PK 免責補償ID", "24時間ごとの料金", "加入は出発前だけ"]],
+      ["option", "オプション", "res", 420, 510, 190, ["PK オプションID", "種類（区分の値）：", "チャイルドシート・4WD指定", "料金：1回／24時間ごと"]],
+      ["yoyaku", "予約", "tx", 670, 84, 260, ["PK 予約ID", "FK 車両クラスID", "FK 出発店舗ID・返却店舗ID", "出発日時・返却日時", "状態：申込済→成立→取消／契約済"]],
+      ["ytorikeshi", "予約の取消", "tx", 976, 84, 190, ["PK 予約の取消ID", "FK 予約ID", "取消手数料の額"]],
+      ["keiyaku", "貸渡契約", "tx", 664, 286, 270, ["PK 契約ID", "FK 予約ID", "FK 免責補償ID", "前払いの額", "状態：契約中→返却済／解除"]],
+      ["kunten", "契約の運転者", "tx", 664, 450, 220, ["PK・FK 契約ID", "PK・FK 運転者ID"]],
+      ["koption", "契約のオプション", "tx", 950, 450, 216, ["PK・FK 契約ID", "PK・FK オプションID"]],
+      ["encho", "延長", "tx", 664, 570, 200, ["PK 延長ID", "FK 契約ID", "新しい返却期限"]],
+      ["seisan", "精算", "tx", 950, 570, 216, ["PK 精算ID", "FK 契約ID", "延長・超過で増えた分", "燃料の不足分"]],
+      ["jiko", "事故", "tx", 664, 700, 240, ["PK 事故ID", "FK 契約ID", "警察と店舗への連絡"]],
+    ],
+    edges: [
+      ["kihon", "sharyo", "as", "*", "1", "", [[211, 110]]],
+      ["yoyaku", "sharyo", "as", "*", "1", "希望クラス"],
+      ["yoyaku", "tenpo", "as", "*", "1", "出発", [[640, 150], [640, 215]]],
+      ["yoyaku", "tenpo", "as", "*", "1", "返却", [[700, 240]]],
+      ["ytorikeshi", "yoyaku", "as", "0..1", "1"],
+      ["keiyaku", "yoyaku", "as", "0..1", "1"],
+      ["keiyaku", "menseki", "as", "*", "0..1", "加入"],
+      ["kunten", "keiyaku", "as", "1..*", "1"],
+      ["kunten", "unten", "as", "*", "1"],
+      ["koption", "keiyaku", "as", "*", "1", "", [[1058, 370]]],
+      ["koption", "option", "as", "*", "1", "", [[1058, 545], [640, 545], [640, 560]]],
+      ["encho", "keiyaku", "as", "*", "1", "", [[917, 613], [917, 430]]],
+      ["seisan", "keiyaku", "as", "1..*", "1", "", [[1176, 620], [1176, 320]]],
+      ["jiko", "keiyaku", "as", "*", "1", "", [[645, 743], [645, 380]]],
+    ],
+  },
+};
 const SVGNS = "http://www.w3.org/2000/svg";
 function svgEl(tag, attrs, text) {
   const e = document.createElementNS(SVGNS, tag);
@@ -1679,30 +1800,53 @@ function buildFigureSvg(f) {
     svg.appendChild(svgEl("rect", { x: b.x + 0.7, y: b.y + 0.7, width: b.w - 1.4, height: 26, rx: 3, fill: col.head }));
     svg.appendChild(svgEl("text", { x: b.x + b.w / 2, y: b.y + 19, "font-size": 15, "font-weight": "bold", "text-anchor": "middle", fill: "#26313B" }, c[1]));
     if (c[6].length) svg.appendChild(svgEl("line", { x1: b.x, y1: b.y + 27, x2: b.x + b.w, y2: b.y + 27, stroke: col.stroke, "stroke-width": "1" }));
-    c[6].forEach((l, i) => svg.appendChild(svgEl("text", { x: b.x + 8, y: b.y + 44 + i * 17, "font-size": 13, fill: "#26313B" }, l)));
+    c[6].forEach((l, i) => {
+      const t = svgEl("text", { x: b.x + 8, y: b.y + 44 + i * 17, "font-size": 13, fill: "#26313B" });
+      const m = f.kind === "er" && /^(PK・FK|PK|FK) /.exec(l);
+      if (m) { t.appendChild(svgEl("tspan", { "font-weight": "bold", fill: col.stroke }, m[1])); t.appendChild(svgEl("tspan", {}, l.slice(m[1].length))); } else t.textContent = l;
+      svg.appendChild(t);
+    });
   }
   svg.appendChild(textLayer);
   // 凡例
+  const er = f.kind === "er";
   const lx = (f.legend || [650, f.h - 120])[0], ly = (f.legend || [650, f.h - 120])[1], lg = svgEl("g", { "font-size": 13, fill: "#26313B", transform: "translate(" + (lx - 650) + ",0)" });
-  lg.appendChild(svgEl("rect", { x: 650, y: ly, width: 530, height: 100, rx: 6, fill: "#fff", stroke: "#DDD6CB" }));
+  lg.appendChild(svgEl("rect", { x: 650, y: ly, width: 530, height: f.note ? 124 : 100, rx: 6, fill: "#fff", stroke: "#DDD6CB" }));
   lg.appendChild(svgEl("rect", { x: 664, y: ly + 12, width: 26, height: 16, fill: FIG_COLOR.res.fill, stroke: FIG_COLOR.res.stroke }));
   lg.appendChild(svgEl("text", { x: 696, y: ly + 25 }, "リソース"));
   lg.appendChild(svgEl("rect", { x: 780, y: ly + 12, width: 26, height: 16, fill: FIG_COLOR.tx.fill, stroke: FIG_COLOR.tx.stroke }));
   lg.appendChild(svgEl("text", { x: 812, y: ly + 25 }, "取引"));
   lg.appendChild(svgEl("rect", { x: 870, y: ly + 12, width: 26, height: 16, fill: "none", stroke: "#6B7680", "stroke-dasharray": "5 3" }));
-  lg.appendChild(svgEl("text", { x: 902, y: ly + 25 }, "集約（枠のないクラスは1つで集約）"));
+  lg.appendChild(svgEl("text", { x: 902, y: ly + 25 }, er ? "集約（枠のないものは1つで集約）" : "集約（枠のないクラスは1つで集約）"));
   lg.appendChild(svgEl("polyline", { points: (664) + "," + (ly + 50) + " " + (700) + "," + (ly + 50), stroke: "#26313B", "stroke-width": "1.3", fill: "none", "marker-end": "url(#fig-inh)" }));
   lg.appendChild(svgEl("text", { x: 708, y: ly + 55 }, "継承（下位 → 上位）"));
-  lg.appendChild(svgEl("polyline", { points: (870) + "," + (ly + 50) + " " + (910) + "," + (ly + 50), stroke: "#26313B", "stroke-width": "1.3", fill: "none", "marker-end": "url(#fig-comp)" }));
-  lg.appendChild(svgEl("text", { x: 918, y: ly + 55 }, "構成（◆の側が全体）"));
-  lg.appendChild(svgEl("text", { x: 664, y: ly + 85 }, "1・0..1・1..*・*：多重度　主なクラスだけを描いた完成例です"));
+  if (er) {
+    const k = svgEl("text", { x: 870, y: ly + 55 });
+    k.appendChild(svgEl("tspan", { "font-weight": "bold" }, "PK")); k.appendChild(svgEl("tspan", {}, "：主キー　"));
+    k.appendChild(svgEl("tspan", { "font-weight": "bold" }, "FK")); k.appendChild(svgEl("tspan", {}, "：外部キー"));
+    lg.appendChild(k);
+  } else {
+    lg.appendChild(svgEl("polyline", { points: (870) + "," + (ly + 50) + " " + (910) + "," + (ly + 50), stroke: "#26313B", "stroke-width": "1.3", fill: "none", "marker-end": "url(#fig-comp)" }));
+    lg.appendChild(svgEl("text", { x: 918, y: ly + 55 }, "構成（◆の側が全体）"));
+  }
+  lg.appendChild(svgEl("text", { x: 664, y: ly + 85 }, "1・0..1・1..*・*：多重度　" + (er ? "主なエンティティと列だけを描いた完成例です" : "主なクラスだけを描いた完成例です")));
+  if (f.note) lg.appendChild(svgEl("text", { x: 664, y: ly + 110 }, f.note));
   svg.appendChild(lg);
   return svg;
+}
+// 完成イメージで見ている図（クラス図 cls ／ ER図 er）。保存はせず、開くたびにクラス図から
+let figKind = "cls";
+function figureOf(t) { return t ? (figKind === "er" ? FIGURES_ER : FIGURES)[t.id] || null : null; }
+function setFigureKind(k) {
+  figKind = k === "er" ? "er" : "cls";
+  $("fig-k-cls").setAttribute("aria-pressed", figKind === "cls" ? "true" : "false");
+  $("fig-k-er").setAttribute("aria-pressed", figKind === "er" ? "true" : "false");
+  renderTemplateFigure();
 }
 function renderTemplateFigure() {
   const box = $("tpl-fig"), btn = $("fig-open");
   try {
-    const t = templateOf(), f = t && FIGURES[t.id];
+    const t = templateOf(), f = figureOf(t);
     btn.textContent = "";
     if (!f) { box.hidden = true; closeFigure(); return; }
     btn.appendChild(buildFigureSvg(f));
@@ -1712,13 +1856,15 @@ function renderTemplateFigure() {
 }
 function openFigure() {
   try {
-    const t = templateOf(), f = t && FIGURES[t.id]; if (!f) return;
+    const t = templateOf(), f = figureOf(t); if (!f) return;
     const big = $("fig-big"); big.textContent = ""; big.appendChild(buildFigureSvg(f));
     $("fig-title").textContent = f.title; $("fig-modal").hidden = false; $("fig-close").focus();
   } catch (e) { closeFigure(); }
 }
 function closeFigure() { const m = $("fig-modal"); if (m && !m.hidden) { m.hidden = true; $("fig-big").textContent = ""; const b = $("fig-open"); if (b && !$("tpl-fig").hidden) b.focus(); } }
 $("fig-open").addEventListener("click", openFigure);
+$("fig-k-cls").addEventListener("click", () => setFigureKind("cls"));
+$("fig-k-er").addEventListener("click", () => setFigureKind("er"));
 $("fig-close").addEventListener("click", closeFigure);
 $("fig-modal").addEventListener("click", (ev) => { if (ev.target === $("fig-modal")) closeFigure(); });
 document.addEventListener("keydown", (ev) => { if (ev.key === "Escape") closeFigure(); });
