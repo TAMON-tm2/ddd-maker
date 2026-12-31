@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <!--
-  DDDメーカー v1.11.1
+  DDDメーカー v1.12.0
   Copyright (c) 2026 たもんIT研究所
   本ツールの改変・再配布・販売を禁止します。商用利用には正式版ライセンス（有料版の購入）が必要です。無保証です。
 -->
@@ -177,7 +177,7 @@ footer .visits { margin-top: 6px; overflow-wrap: anywhere; }
   <!-- 結果画面 -->
   <section id="v-result" hidden></section>
 </main>
-<footer>入力した内容は自分のブラウザ（localStorage）の中にだけ保存され、要件・用語集・AIの答えを外部へ送ることはありません。貼り戻した内容は表示とチェックだけに使い、実行はしません。<br>公開版では、訪問数の計測のため、ページ表示情報だけをGoatCounterへ送信します。<br><span class="appver">DDDメーカー v1.11.1</span><br>Copyright (c) 2026 たもんIT研究所<br>本ツールの改変・再配布・販売を禁止します。商用利用には正式版ライセンス（有料版の購入）が必要です。無保証です。<div id="visits" class="visits" hidden></div></footer>
+<footer>入力した内容は自分のブラウザ（localStorage）の中にだけ保存され、要件・用語集・AIの答えを外部へ送ることはありません。貼り戻した内容は表示とチェックだけに使い、実行はしません。<br>公開版では、訪問数の計測のため、ページ表示情報だけをGoatCounterへ送信します。<br><span class="appver">DDDメーカー v1.12.0</span><br>Copyright (c) 2026 たもんIT研究所<br>本ツールの改変・再配布・販売を禁止します。商用利用には正式版ライセンス（有料版の購入）が必要です。無保証です。<div id="visits" class="visits" hidden></div></footer>
 <div id="fig-modal" class="figmodal" hidden role="dialog" aria-modal="true" aria-labelledby="fig-title"><div class="figbox"><div class="figbar"><b id="fig-title">完成イメージ</b><button type="button" class="btn sub small" id="fig-close">閉じる</button></div><div class="figscroll" id="fig-big"></div><p class="hint figfoot">この図は完成例です。AIの答えは回によって少し変わります。</p></div></div>
 
 <script>
@@ -214,7 +214,9 @@ const APP_VERSION = (document.querySelector("footer .appver") || {}).textContent
 // ===================== 状態と保存 =====================
 function emptyStep() { return { paste: "", data: null, accepted: false, ignored: false, sig: "" }; }
 function emptyBatch() { return { paste: "", accepted: false, ignored: false, sig: "" }; }
-function emptyState() { return { title: "", titleAuto: true, tpl: "", req: "", reqName: "", gl: "", glName: "", mode: "split", basis: "", batch: emptyBatch(), view: "input", acks: {}, steps: { s1: emptyStep(), s15: emptyStep(), s2: emptyStep(), s3: emptyStep() } }; }
+// 点検（任意）：貼り戻した答え・直した所の一覧・点検前の工程2と3（元に戻すため）・反映した直後の設計の印
+function emptyReview() { return { paste: "", fix: [], names: [], before: null, sig: "" }; }
+function emptyState() { return { title: "", titleAuto: true, tpl: "", req: "", reqName: "", gl: "", glName: "", mode: "split", basis: "", batch: emptyBatch(), review: emptyReview(), view: "input", acks: {}, steps: { s1: emptyStep(), s15: emptyStep(), s2: emptyStep(), s3: emptyStep() } }; }
 let S = emptyState();
 
 // 読み込んだもの（保存分・ファイル）を、決まった形の値だけ取り出して状態にする（関数やタグは取り込まない）
@@ -234,6 +236,11 @@ function sanitize(o) {
   s.mode = o.mode === "batch" ? "batch" : "split";
   s.basis = typeof o.basis === "string" ? o.basis : "";
   if (o.batch && typeof o.batch === "object") s.batch = { paste: typeof o.batch.paste === "string" ? o.batch.paste : "", accepted: o.batch.accepted === true, ignored: o.batch.ignored === true, sig: typeof o.batch.sig === "string" ? o.batch.sig : "" };
+  const rv = o.review, tx = (v) => (typeof v === "string" ? v : "");
+  if (rv && typeof rv === "object") {
+    s.review = { paste: tx(rv.paste), fix: arr(rv.fix).map(str).filter(Boolean).slice(0, 200), names: arr(rv.names).map(str).filter(Boolean).slice(0, 500), before: null, sig: tx(rv.sig) };
+    if (rv.before && typeof rv.before === "object") s.review.before = { s2: tx(rv.before.s2), s3: tx(rv.before.s3), batch: tx(rv.before.batch), ign2: rv.before.ign2 === true, ign3: rv.before.ign3 === true };
+  }
   s.view = ["input", "batch", "s1", "s15", "s2", "s3", "result"].includes(o.view) ? o.view : "input";
   // 確認済みにしたもの（「別の概念として扱う」など）。決まった形の文字だけ取り込む
   if (o.acks && typeof o.acks === "object") for (const k of Object.keys(o.acks).slice(0, 500)) { const a = o.acks[k]; if (typeof k === "string" && a && typeof a === "object" && typeof a.label === "string") s.acks[k] = { label: a.label.slice(0, 40), what: typeof a.what === "string" ? a.what.slice(0, 300) : "", step: typeof a.step === "string" ? a.step.slice(0, 20) : "", at: typeof a.at === "string" ? a.at.slice(0, 30) : "" }; }
@@ -255,7 +262,7 @@ function sanitize(o) {
 }
 function save() {
   try {
-    const o = Object.assign({ title: S.title, titleAuto: S.titleAuto }, inputForSave(), { mode: S.mode, basis: S.basis, batch: S.batch, view: S.view, acks: S.acks, steps: {} });
+    const o = Object.assign({ title: S.title, titleAuto: S.titleAuto }, inputForSave(), { mode: S.mode, basis: S.basis, batch: S.batch, review: S.review, view: S.view, acks: S.acks, steps: {} });
     for (const st of STEPS) { const x = S.steps[st.id]; o.steps[st.id] = { paste: x.paste, accepted: x.accepted, ignored: x.ignored, sig: x.sig }; }
     localStorage.setItem(STORE, JSON.stringify(o));
   } catch (e) { /* 保存できない環境でも止めない */ }
@@ -270,7 +277,7 @@ function syncInputs() {
   const k = inputKey(), was = S.basis; S.basis = k;
   if (!was || was === k || !hasResults()) return false;
   for (const st of STEPS) S.steps[st.id] = emptyStep();
-  S.batch = emptyBatch(); save();
+  S.batch = emptyBatch(); S.review = emptyReview(); save();
   return true;
 }
 const CLEARED_MSG = "入力（要件・用語集・題材名）が変わったので、各工程の貼り戻し結果と✓を消しました。工程1から進めてください。";
@@ -2493,6 +2500,128 @@ function buildDiagramPrompt(opt) {
 }
 
 // ---------- 結果画面 ----------
+// ===================== 点検（できた設計をAIに見直させ、直した所だけを差し替える。任意） =====================
+const REVIEW_KEYS = { classes: (o) => str(o.name), contexts: (o) => str(o.name), aggregates: (o) => str(o.name), entities: (o) => str(o.name), kind_values: (o) => str(o.owner) + "/" + str(o.attribute), terms: (o) => str(o.term) };
+const REVIEW_LABEL = { classes: "クラス", contexts: "コンテキスト", aggregates: "集約", entities: "実体", kind_values: "区分の値", terms: "用語" };
+function designSig() { return hash(S.steps.s2.paste + "\n" + S.steps.s3.paste); }
+function buildReviewPrompt() {
+  const design = JSON.stringify({ "s1の未決事項": step1Items().filter((i) => arr(i.open_issues).length).map((i) => [i.name, i.open_issues]), s2: S.steps.s2.data, s3: S.steps.s3.data });
+  return `下の「設計」は、「要件」と「業務用語集」から作った DDD の設計（s2：クラスと関係、s3：集約など）です。そのまま作ると業務が正しく動かなくなる所を探し、直した部分だけを JSON で返してください。
+
+# 点検のしかた
+要件の番号ごとに、実際の出来事を1つ思い浮かべ（途中での変更、月や年をまたぐ場合、複数の人や物が関わる場合、同時に2つ起きる場合を含める）、設計の中のデータだけで正しく判定・記録できるかをたどる。特に次を見る。
+1. 集約の責務・不変条件が、その集約1件の持つ値だけで判定できるか。期間の合計・平均・回数、前の期間からの繰越しは、合計する単位（だれの・どの期間の）の集約が、元になる値を受け取り、合計を持っているか。
+2. 時期・区分・場所・段階ごとに違う値を、1つの値で済ませていないか。
+3. 後の時点や別の月の分を扱う処理が、その時点で有効な内容（変更の予約、休止、改訂）を見ているか。
+4. 成立する前に受け付けるものに、置き場所と状態があるか。
+5. 1件に複数の人・物・部分が含まれるとき、後の取引・金額・取消まで、だれの・どの部分かをたどれるか。
+6. 状態を変える条件を、状態を持つ集約ルートが守っているか。同時に成り立つ別々の事柄を、1つの状態にまとめていないか。
+7. 二重の割り当てや重複を防ぐ集約が、何の組み合わせにつき1件かを決めているか。
+8. 例外・除外の決まりが、合計や判定をする所にも反映されているか。
+9. 要件・用語集の決まりが、条件・値つきで、クラスか集約のどこかに残っているか。
+10. 任意のもの（加入・申込み・指定など）を使わない人や取引でも、必要な金額・条件をどこから決めるかがあるか。
+11. 料金・率・期限などの規定に行が複数あるとき、取引ごとに使う1行が決まるか（何の組み合わせにつき1行か、改訂があるならいつから有効か）。
+
+# 直し方の決まり
+- 直すのは、上の点検で見つけた間違いと抜けだけ。言い回しを整えるだけの直しはしない。間違いがなければ空の配列にする。
+- 要件・用語集にない決まりを足さない。「s1の未決事項」にあることを、決まったこととして書かない。設計のために必要なら、文の先頭に「仮：」を付ける（属性・関係で決めたときは、そのクラスの note に「仮：」で書く）。用語集の語の意味を変えない。
+- 取引の記録と、相手側の状態の更新は、同じ処理の中で行ってよい（この道具の決まり。間違いとしない）。
+- 直した要素は、その要素の全部の欄を書く（直していない欄も写す）。名前が同じ要素は、返したものに丸ごと置き換わる。名前を変えるときは、古い名前を remove に書く。
+- s2 の変更に合わせて、s3 の実体（entities）・集約の members・コンテキストの aggregates もそろえる。
+- 出力は次の形の JSON を1つだけ。前後に文を書かない。変更のない配列は空にする。かっこの数を合わせる。
+{"fix":["見つけた間違いと直した所を1行ずつ"],"s2":{"classes":[]},"s3":{"contexts":[],"aggregates":[],"entities":[],"kind_values":[],"terms":[]},"remove":{"classes":[],"contexts":[],"aggregates":[],"entities":[],"kind_values":[],"terms":[]}}
+
+# 要件
+${S.req.trim()}
+
+# 業務用語集
+${glossaryText()}
+
+# 設計
+${design}
+`;
+}
+// 点検の答えを、いまの工程2・3に差し替えた写しを作る（元のデータは変えない）。{ s2, s3, names } か { error }
+function mergeReview(p) {
+  if (!p.s2 && !p.s3 && !p.remove) return { error: "点検の答えの形（s2・s3・remove）ではありません。上のプロンプトの答えを貼ってください。" };
+  const isObj = (o) => !!o && typeof o === "object" && !Array.isArray(o);
+  const out = { s2: JSON.parse(JSON.stringify(S.steps.s2.data)), s3: JSON.parse(JSON.stringify(S.steps.s3.data)), names: [] };
+  for (const k of Object.keys(REVIEW_KEYS)) {
+    const key = REVIEW_KEYS[k], home = k === "classes" ? out.s2 : out.s3, src = k === "classes" ? p.s2 : p.s3;
+    const list = arr(home[k]).slice(), add = arr(src && src[k]).filter((o) => isObj(o) && key(o) && key(o) !== "/");
+    const gone = arr(p.remove && p.remove[k]).map((x) => (isObj(x) ? key(x) : str(x))).filter(Boolean);
+    for (const g of gone) { const i = list.findIndex((o) => key(o) === g); if (i >= 0) { list.splice(i, 1); if (!add.some((o) => key(o) === g)) out.names.push("削除：" + REVIEW_LABEL[k] + "「" + g + "」"); } }
+    for (const o of add) { const i = list.findIndex((x) => key(x) === key(o)); if (i >= 0) list[i] = o; else list.push(o); out.names.push((i >= 0 || gone.includes(key(o)) ? "変更：" : "追加：") + REVIEW_LABEL[k] + "「" + key(o) + "」"); }
+    if (add.length || gone.length) home[k] = list;
+  }
+  return out;
+}
+// 工程2・3の中身を入れ替え、チェックし直して済みにする。一括の貼り戻しも同じ中身にそろえる
+function setDesign(s2, s3, batch) {
+  for (const [id, d] of [["s2", s2], ["s3", s3]]) {
+    const st = S.steps[id]; st.data = d; st.paste = JSON.stringify(d, null, 2);
+    st.accepted = true; st.sig = stepInput(id).sig; st.ignored = check(id, d).some((x) => x.level !== "info");
+  }
+  if (S.batch.paste.trim()) {
+    S.batch.paste = batch != null ? batch : JSON.stringify({ s1: S.steps.s1.data, s15: S.steps.s15.data, s2, s3 }, null, 2);
+    S.batch.ignored = BATCH_ORDER.some((id) => S.steps[id].ignored);
+  }
+}
+function applyReview() {
+  const r = parseJson(S.review.paste);
+  if (!r.obj) return { error: r.error.replace("直し依頼のプロンプトを使ってください。", ""), broken: true };
+  const m = mergeReview(r.obj); if (m.error) return m;
+  const fix = arr(r.obj.fix).map(str).filter(Boolean);
+  if (!m.names.length) return { none: true };
+  const b = { s2: S.steps.s2.paste, s3: S.steps.s3.paste, batch: S.batch.paste, ign2: S.steps.s2.ignored, ign3: S.steps.s3.ignored };
+  setDesign(m.s2, m.s3);
+  S.review.before = b; S.review.fix = fix; S.review.names = m.names; S.review.sig = designSig(); save();
+  return { ok: true };
+}
+function undoReview() {
+  const b = S.review.before; if (!b) return;
+  const s2 = parseJson(b.s2).obj, s3 = parseJson(b.s3).obj; if (!s2 || !s3) return;
+  setDesign(s2, s3, b.batch);
+  S.steps.s2.paste = b.s2; S.steps.s3.paste = b.s3; S.steps.s2.ignored = b.ign2; S.steps.s3.ignored = b.ign3;
+  S.review.before = null; S.review.fix = []; S.review.names = []; S.review.sig = ""; save();
+}
+function renderReview() {
+  const c = el("div", { class: "card", id: "review" });
+  c.appendChild(el("h3", { text: "設計を点検して直す（任意）", style: "margin-top:0" }));
+  const on = !!S.review.before && S.review.sig === designSig();
+  if (on) {
+    c.appendChild(el("p", { class: "msg ok", text: "点検の結果を反映しました（" + S.review.names.length + " か所）。下の図のプロンプトと各工程のまとめも、直した設計になっています。" }));
+    const bad = ["s2", "s3"].flatMap((id) => check(id, S.steps[id].data)).filter((x) => x.level === "error");
+    if (bad.length) { c.appendChild(el("p", { class: "msg err", text: "直した設計に、機械チェックの問題が " + bad.length + " 件あります。気になるときは点検前に戻せます。" })); c.appendChild(el("ul", { class: "issues" }, bad.map((x) => el("li", { class: "error", text: x.msg })))); }
+    if (S.review.fix.length) { c.appendChild(el("strong", { text: "AIが直した所" })); c.appendChild(el("ul", null, S.review.fix.map((t) => el("li", { text: t })))); }
+    c.appendChild(el("details", { class: "howto" }, [el("summary", { text: "差し替えた要素を見る" }), el("ul", null, S.review.names.map((t) => el("li", { text: t })))]));
+    c.appendChild(el("p", { class: "hint", text: "元は正しかった所が変わっていないか、要件にない決まりが足されていないかに、目を通してください。" }));
+    c.appendChild(el("div", { class: "row" }, [el("button", { class: "btn sub", type: "button", id: "rv-undo", text: "点検前に戻す", onclick: () => { undoReview(); go("result"); } })]));
+    return c;
+  }
+  c.appendChild(el("p", { class: "hint", text: "できた設計をAIにもう一度見直させると、要件の抜けや設計の間違いが減ることがあります。直した所だけが返ってきます。全部の間違いがなくなるわけではありません。" }));
+  const prompt = buildReviewPrompt(), m1 = el("div", { class: "msg" }), m2 = el("div", { class: "msg", id: "rv-msg" }), again = el("div");
+  const ta = el("textarea", { class: "prompt", readonly: true, "aria-label": "点検のプロンプト", id: "rv-prompt" }); ta.value = prompt;
+  const pa = el("textarea", { class: "paste", "aria-label": "点検の結果", id: "rv-paste", placeholder: "AIチャットが返した JSON をそのまま貼ってください" }); pa.value = S.review.paste;
+  pa.addEventListener("input", () => { S.review.paste = pa.value; save(); });
+  const run = () => {
+    again.textContent = ""; const r = applyReview();
+    if (r.ok) { go("result"); const box = $("review"); if (box) box.scrollIntoView({ block: "start" }); return; }
+    if (r.none) { m2.textContent = "直す所はありませんでした。設計はそのままです。"; m2.className = "msg ok"; return; }
+    m2.textContent = r.error; m2.className = "msg err";
+    if (r.broken && S.review.paste.trim()) {
+      const f = "前の答えは JSON として読めませんでした。中身は変えずに、かっこの数や , などの文法だけを直した JSON を1つ、途中で切らずに最後まで出してください。前後に文は書かないでください。", mf = el("div", { class: "msg" });
+      again.appendChild(el("div", { class: "row" }, [el("button", { class: "btn sub", type: "button", text: "出し直しの依頼をコピー", onclick: () => copyText(f, mf) })])); again.appendChild(mf);
+    }
+  };
+  c.appendChild(el("details", { class: "howto", id: "rv-body", open: !!S.review.paste.trim() }, [el("summary", { text: "点検のプロンプトを開く" }),
+    el("strong", { text: "① プロンプトをコピーして、AIチャットの新しい会話に貼る" }), ta,
+    el("div", { class: "row" }, [el("button", { class: "btn", type: "button", text: "点検のプロンプトをコピー", onclick: () => copyText(prompt, m1) }), el("span", { class: "hint", text: prompt.length.toLocaleString() + " 字" })]), m1,
+    el("strong", { text: "② 答えを貼り戻して、反映する" }),
+    el("div", { class: "row" }, [el("button", { class: "btn sub", type: "button", text: "AIの結果を貼り付ける", onclick: () => clipboardInto(pa, m2, (t) => { S.review.paste = t; save(); }) }), el("span", { class: "hint", text: "AIチャットの答えをコピーしてから押してください" })]), pa,
+    el("div", { class: "row" }, [el("button", { class: "btn", type: "button", id: "rv-apply", text: "点検の結果を反映する", onclick: run })]), m2, again]));
+  return c;
+}
 function renderResult() {
   const v = $("v-result"); v.textContent = "";
   v.appendChild(el("h2", { text: "結果：" + (S.title || "（題材名なし）") }));
@@ -2507,6 +2636,8 @@ function renderResult() {
   }
   const stale = STEPS.filter((s) => S.steps[s.id].accepted && S.steps[s.id].sig !== stepInput(s.id).sig).map((s) => s.nav);
   if (stale.length) v.appendChild(el("p", { class: "stale", text: "入力または前の工程が変わったあと、まだ作り直していない工程があります：" + stale.join("、") + "。" }));
+
+  v.appendChild(renderReview());
 
   // 図を描かせるプロンプト（図はこのページでは描かず、AIチャットに描いてもらう）
   const c1 = el("div", { class: "card" });
@@ -2556,7 +2687,7 @@ function renderResult() {
 // ===================== 書き出し・読み込み・やり直し =====================
 $("b-export").addEventListener("click", () => {
   const steps = {}; for (const s of STEPS) { const x = S.steps[s.id]; steps[s.id] = { paste: x.paste, accepted: x.accepted, ignored: x.ignored, sig: x.sig }; }
-  const text = JSON.stringify({ app: "ddd-maker", version: 1, exportedAt: new Date().toISOString(), state: Object.assign({ title: S.title, titleAuto: S.titleAuto }, inputForSave(), { mode: S.mode, basis: S.basis, batch: S.batch, view: S.view, acks: S.acks, steps }) }, null, 2);
+  const text = JSON.stringify({ app: "ddd-maker", version: 1, exportedAt: new Date().toISOString(), state: Object.assign({ title: S.title, titleAuto: S.titleAuto }, inputForSave(), { mode: S.mode, basis: S.basis, batch: S.batch, review: S.review, view: S.view, acks: S.acks, steps }) }, null, 2);
   const d = new Date(), p = (n) => String(n).padStart(2, "0");
   const name = "ddd_" + (S.title.trim().replace(/[\\/:*?"<>|\s]+/g, "_").slice(0, 30) || "work") + "_" + d.getFullYear() + p(d.getMonth() + 1) + p(d.getDate()) + ".json";
   const url = URL.createObjectURL(new Blob([text], { type: "application/json" }));
