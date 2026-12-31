@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <!--
-  DDDメーカー v1.12.0
+  DDDメーカー v1.13.0
   Copyright (c) 2026 たもんIT研究所
   本ツールの改変・再配布・販売を禁止します。商用利用には正式版ライセンス（有料版の購入）が必要です。無保証です。
 -->
@@ -87,6 +87,12 @@ pre.code { background: #F4F1EA; border-radius: 8px; padding: 10px; font-size: 12
 footer { font-size: 12px; color: var(--sub); text-align: center; padding: 16px; }
 footer .appver { font-weight: 600; color: var(--text); }
 footer .visits { margin-top: 6px; overflow-wrap: anywhere; }
+.rvdiff { border: 1px solid var(--line); border-left: 4px solid var(--line); border-radius: 8px; padding: 10px 12px; margin: 10px 0; overflow-wrap: anywhere; }
+.rvdiff[data-pick="yes"] { border-left-color: var(--ok); } .rvdiff[data-pick="no"] { border-left-color: var(--sub); }
+.rvdiff ul.rvwhy { margin: 6px 0; padding-left: 20px; font-size: 14px; }
+.rvdiff .rvchg > div { margin: 6px 0; } .rvdiff .rvminus, .rvdiff .rvplus { border-radius: 6px; padding: 3px 8px; margin: 2px 0; }
+.rvdiff .rvminus { background: #FDECEA; } .rvdiff .rvplus { background: #EAF4EE; }
+.rvdiff button.btn.sub[aria-pressed="true"] { background: var(--accent); color: var(--accent-t); }
 .tplfig { margin: 6px 0 8px; }
 .tplfig .figlabel { font-weight: bold; font-size: 14px; margin: 4px 0; }
 .tplfig .figthumb { display: block; width: 100%; max-width: 440px; padding: 4px; border: 1px solid var(--line); border-radius: 8px; background: #fff; cursor: zoom-in; }
@@ -177,7 +183,7 @@ footer .visits { margin-top: 6px; overflow-wrap: anywhere; }
   <!-- 結果画面 -->
   <section id="v-result" hidden></section>
 </main>
-<footer>入力した内容は自分のブラウザ（localStorage）の中にだけ保存され、要件・用語集・AIの答えを外部へ送ることはありません。貼り戻した内容は表示とチェックだけに使い、実行はしません。<br>公開版では、訪問数の計測のため、ページ表示情報だけをGoatCounterへ送信します。<br><span class="appver">DDDメーカー v1.12.0</span><br>Copyright (c) 2026 たもんIT研究所<br>本ツールの改変・再配布・販売を禁止します。商用利用には正式版ライセンス（有料版の購入）が必要です。無保証です。<div id="visits" class="visits" hidden></div></footer>
+<footer>入力した内容は自分のブラウザ（localStorage）の中にだけ保存され、要件・用語集・AIの答えを外部へ送ることはありません。貼り戻した内容は表示とチェックだけに使い、実行はしません。<br>公開版では、訪問数の計測のため、ページ表示情報だけをGoatCounterへ送信します。<br><span class="appver">DDDメーカー v1.13.0</span><br>Copyright (c) 2026 たもんIT研究所<br>本ツールの改変・再配布・販売を禁止します。商用利用には正式版ライセンス（有料版の購入）が必要です。無保証です。<div id="visits" class="visits" hidden></div></footer>
 <div id="fig-modal" class="figmodal" hidden role="dialog" aria-modal="true" aria-labelledby="fig-title"><div class="figbox"><div class="figbar"><b id="fig-title">完成イメージ</b><button type="button" class="btn sub small" id="fig-close">閉じる</button></div><div class="figscroll" id="fig-big"></div><p class="hint figfoot">この図は完成例です。AIの答えは回によって少し変わります。</p></div></div>
 
 <script>
@@ -214,8 +220,8 @@ const APP_VERSION = (document.querySelector("footer .appver") || {}).textContent
 // ===================== 状態と保存 =====================
 function emptyStep() { return { paste: "", data: null, accepted: false, ignored: false, sig: "" }; }
 function emptyBatch() { return { paste: "", accepted: false, ignored: false, sig: "" }; }
-// 点検（任意）：貼り戻した答え・直した所の一覧・点検前の工程2と3（元に戻すため）・反映した直後の設計の印
-function emptyReview() { return { paste: "", fix: [], names: [], before: null, sig: "" }; }
+// 点検（任意）：貼り戻した答え・採用／見送りの印（picks）・差分を読んだときの設計の印（open）・採用した差分・見送った差分・点検前の工程2と3（元に戻すため）・反映した直後の設計の印
+function emptyReview() { return { paste: "", picks: {}, open: "", fix: [], names: [], skipped: [], before: null, sig: "" }; }
 function emptyState() { return { title: "", titleAuto: true, tpl: "", req: "", reqName: "", gl: "", glName: "", mode: "split", basis: "", batch: emptyBatch(), review: emptyReview(), view: "input", acks: {}, steps: { s1: emptyStep(), s15: emptyStep(), s2: emptyStep(), s3: emptyStep() } }; }
 let S = emptyState();
 
@@ -238,7 +244,8 @@ function sanitize(o) {
   if (o.batch && typeof o.batch === "object") s.batch = { paste: typeof o.batch.paste === "string" ? o.batch.paste : "", accepted: o.batch.accepted === true, ignored: o.batch.ignored === true, sig: typeof o.batch.sig === "string" ? o.batch.sig : "" };
   const rv = o.review, tx = (v) => (typeof v === "string" ? v : "");
   if (rv && typeof rv === "object") {
-    s.review = { paste: tx(rv.paste), fix: arr(rv.fix).map(str).filter(Boolean).slice(0, 200), names: arr(rv.names).map(str).filter(Boolean).slice(0, 500), before: null, sig: tx(rv.sig) };
+    s.review = { paste: tx(rv.paste), fix: arr(rv.fix).map(str).filter(Boolean).slice(0, 200), names: arr(rv.names).map(str).filter(Boolean).slice(0, 500), skipped: arr(rv.skipped).map(str).filter(Boolean).slice(0, 500), picks: {}, open: tx(rv.open), before: null, sig: tx(rv.sig) };
+    if (rv.picks && typeof rv.picks === "object") for (const k of Object.keys(rv.picks).slice(0, 500)) if (rv.picks[k] === "yes" || rv.picks[k] === "no") s.review.picks[k] = rv.picks[k];
     if (rv.before && typeof rv.before === "object") s.review.before = { s2: tx(rv.before.s2), s3: tx(rv.before.s3), batch: tx(rv.before.batch), ign2: rv.before.ign2 === true, ign3: rv.before.ign3 === true };
   }
   s.view = ["input", "batch", "s1", "s15", "s2", "s3", "result"].includes(o.view) ? o.view : "input";
@@ -2528,8 +2535,9 @@ function buildReviewPrompt() {
 - 取引の記録と、相手側の状態の更新は、同じ処理の中で行ってよい（この道具の決まり。間違いとしない）。
 - 直した要素は、その要素の全部の欄を書く（直していない欄も写す）。名前が同じ要素は、返したものに丸ごと置き換わる。名前を変えるときは、古い名前を remove に書く。
 - s2 の変更に合わせて、s3 の実体（entities）・集約の members・コンテキストの aggregates もそろえる。
+- fix には、直した理由を1つずつ書く。req はもとになった要件の番号（用語集だけがもとなら「用語集」）。targets は s2・s3・remove に出した要素の名前をそのまま書く（区分の値は「持ち主/属性」）。返した要素は、どれも必ずどれかの targets に入れる。
 - 出力は次の形の JSON を1つだけ。前後に文を書かない。変更のない配列は空にする。かっこの数を合わせる。
-{"fix":["見つけた間違いと直した所を1行ずつ"],"s2":{"classes":[]},"s3":{"contexts":[],"aggregates":[],"entities":[],"kind_values":[],"terms":[]},"remove":{"classes":[],"contexts":[],"aggregates":[],"entities":[],"kind_values":[],"terms":[]}}
+{"fix":[{"req":["要件の番号"],"why":"見つけた間違いと、直した所を1〜2文で","targets":["この理由で変えた・足した・消した要素の名前"]}],"s2":{"classes":[]},"s3":{"contexts":[],"aggregates":[],"entities":[],"kind_values":[],"terms":[]},"remove":{"classes":[],"contexts":[],"aggregates":[],"entities":[],"kind_values":[],"terms":[]}}
 
 # 要件
 ${S.req.trim()}
@@ -2541,18 +2549,64 @@ ${glossaryText()}
 ${design}
 `;
 }
-// 点検の答えを、いまの工程2・3に差し替えた写しを作る（元のデータは変えない）。{ s2, s3, names } か { error }
-function mergeReview(p) {
+// 点検の理由1件をそろえる（{ req, why, targets } の形。前の版の1行の文でも読む）
+function reviewReason(f) {
+  if (typeof f === "string") { const m = f.match(/要件\s*[0-9０-９]+(?:\s*[・、,，～〜~\-－]\s*(?:要件)?\s*[0-9０-９]+)*/g); return { req: m ? m.join("、") : "", why: f.trim(), targets: null }; }
+  if (!f || typeof f !== "object") return null;
+  const q = (Array.isArray(f.req) ? f.req : [f.req]).map(str).filter(Boolean).map((x) => (/^[0-9０-９]/.test(x) ? "要件" + x : x));
+  const o = { req: q.join("、"), why: str(f.why), targets: (Array.isArray(f.targets) ? f.targets : [f.targets]).map(str).filter(Boolean) };
+  return o.why || o.req ? o : null;
+}
+// 理由が、その差分のことかどうか。1行の文のときは、名前が文に出てくるかで見る
+function reasonFits(r, d) {
+  if (!r.targets) return r.why.includes(d.name) || (d.k === "kind_values" && r.why.includes(d.name.split("/")[0]));
+  const flat = (t) => norm(t).replace(/[.．／>]/g, "/");
+  return r.targets.some((t) => flat(t) === flat(d.name) || t.includes("「" + d.name + "」"));
+}
+// 点検の答えから、いまの設計との差分を1件ずつ作る（設計は変えない）。{ diffs, loose（どの差分のことか分からない理由） } か { error }
+function reviewDiffs(p) {
   if (!p.s2 && !p.s3 && !p.remove) return { error: "点検の答えの形（s2・s3・remove）ではありません。上のプロンプトの答えを貼ってください。" };
-  const isObj = (o) => !!o && typeof o === "object" && !Array.isArray(o);
-  const out = { s2: JSON.parse(JSON.stringify(S.steps.s2.data)), s3: JSON.parse(JSON.stringify(S.steps.s3.data)), names: [] };
+  const isObj = (o) => !!o && typeof o === "object" && !Array.isArray(o), diffs = [];
   for (const k of Object.keys(REVIEW_KEYS)) {
-    const key = REVIEW_KEYS[k], home = k === "classes" ? out.s2 : out.s3, src = k === "classes" ? p.s2 : p.s3;
-    const list = arr(home[k]).slice(), add = arr(src && src[k]).filter((o) => isObj(o) && key(o) && key(o) !== "/");
-    const gone = arr(p.remove && p.remove[k]).map((x) => (isObj(x) ? key(x) : str(x))).filter(Boolean);
-    for (const g of gone) { const i = list.findIndex((o) => key(o) === g); if (i >= 0) { list.splice(i, 1); if (!add.some((o) => key(o) === g)) out.names.push("削除：" + REVIEW_LABEL[k] + "「" + g + "」"); } }
-    for (const o of add) { const i = list.findIndex((x) => key(x) === key(o)); if (i >= 0) list[i] = o; else list.push(o); out.names.push((i >= 0 || gone.includes(key(o)) ? "変更：" : "追加：") + REVIEW_LABEL[k] + "「" + key(o) + "」"); }
-    if (add.length || gone.length) home[k] = list;
+    const key = REVIEW_KEYS[k], home = k === "classes" ? S.steps.s2.data : S.steps.s3.data, src = k === "classes" ? p.s2 : p.s3;
+    const now = new Map(arr(home[k]).filter(isObj).map((o) => [key(o), o])), add = new Map();
+    for (const o of arr(src && src[k])) if (isObj(o) && key(o) && key(o) !== "/") add.set(key(o), o);
+    for (const [n, o] of add) { const b = now.get(n) || null; if (!b || JSON.stringify(b) !== JSON.stringify(o)) diffs.push({ id: k + "|" + n, k, name: n, type: b ? "変更" : "追加", before: b, after: o }); }
+    for (const g of new Set(arr(p.remove && p.remove[k]).map((x) => (isObj(x) ? key(x) : str(x))))) if (now.has(g) && !add.has(g)) diffs.push({ id: k + "|" + g, k, name: g, type: "削除", before: now.get(g), after: null });
+  }
+  const reasons = arr(p.fix).map(reviewReason).filter(Boolean);
+  for (const d of diffs) d.reasons = reasons.filter((r) => reasonFits(r, d));
+  return { diffs, loose: reasons.filter((r) => !diffs.some((d) => d.reasons.includes(r))) };
+}
+function diffTitle(d) { return d.type + "：" + REVIEW_LABEL[d.k] + "「" + d.name + "」"; }
+function reasonText(r) { return r.req && r.why && !r.why.includes(r.req) ? r.req + "：" + r.why : r.why || r.req; }
+const FIELD_LABEL = { concept: "概念", side: "側", description: "説明", attributes: "属性", relations: "関係", note: "注記", parent: "上位", nature: "性質", aggregates: "集約", context: "コンテキスト", root: "ルート", category: "分類", id: "ID", members: "中身", invariants: "不変条件", responsibilities: "責務", role: "役割", kind: "種類", aggregate: "集約", reason: "理由", states: "状態", values: "値", definition: "定義", source: "出典" };
+// 1項目を読める文にする（属性は「名前（型）」、関係は「相手（種類・説明・多重度）」）
+function itemText(v) {
+  if (v == null) return "";
+  if (typeof v !== "object") return String(v);
+  if (Array.isArray(v)) return v.map(itemText).filter(Boolean).join("、");
+  const t = Object.keys(v).map((k) => itemText(v[k])).filter(Boolean);
+  return t.length > 1 ? t[0] + "（" + t.slice(1).join("・") + "）" : t.join("");
+}
+// 変わる所だけを { label, minus, plus } で並べる
+function fieldChanges(d) {
+  const b = d.before || {}, a = d.after || {}, out = [], list = (v) => (v == null ? [] : Array.isArray(v) ? v : [v]).map(itemText).filter(Boolean);
+  for (const k of new Set(Object.keys(b).concat(Object.keys(a)))) {
+    if (JSON.stringify(b[k]) === JSON.stringify(a[k])) continue;
+    const x = list(b[k]), y = list(a[k]), minus = x.filter((t) => !y.includes(t)), plus = y.filter((t) => !x.includes(t));
+    if (minus.length || plus.length) out.push({ label: FIELD_LABEL[k] || k, minus, plus });
+    else if (x.length) out.push({ label: FIELD_LABEL[k] || k, minus: [], plus: ["（並び順か重なりだけの違い）"] });
+  }
+  return out;
+}
+// 採用した差分だけを入れた、工程2・3の写しを作る（元のデータは変えない）
+function mergeReview(diffs) {
+  const out = { s2: JSON.parse(JSON.stringify(S.steps.s2.data)), s3: JSON.parse(JSON.stringify(S.steps.s3.data)) };
+  for (const d of diffs) {
+    const home = d.k === "classes" ? out.s2 : out.s3, key = REVIEW_KEYS[d.k], list = arr(home[d.k]).slice(), i = list.findIndex((o) => o && key(o) === d.name);
+    if (d.type === "削除") { if (i >= 0) list.splice(i, 1); } else if (i >= 0) list[i] = d.after; else list.push(d.after);
+    home[d.k] = list;
   }
   return out;
 }
@@ -2567,45 +2621,95 @@ function setDesign(s2, s3, batch) {
     S.batch.ignored = BATCH_ORDER.some((id) => S.steps[id].ignored);
   }
 }
-function applyReview() {
+// 貼り戻した答えを読み、差分を採否できる状態にする（この時点では設計を変えない）
+function openReview() {
+  const r = readReview(); if (r.error) return r;
+  if (!r.diffs.length) return { none: true, loose: r.loose };
+  S.review.open = designSig(); save(); return { ok: true };
+}
+function readReview() {
   const r = parseJson(S.review.paste);
   if (!r.obj) return { error: r.error.replace("直し依頼のプロンプトを使ってください。", ""), broken: true };
-  const m = mergeReview(r.obj); if (m.error) return m;
-  const fix = arr(r.obj.fix).map(str).filter(Boolean);
-  if (!m.names.length) return { none: true };
-  const b = { s2: S.steps.s2.paste, s3: S.steps.s3.paste, batch: S.batch.paste, ign2: S.steps.s2.ignored, ign3: S.steps.s3.ignored };
+  return reviewDiffs(r.obj);
+}
+// 採否が全部決まっているときだけ、採用した差分を反映する
+function applyReview() {
+  const r = readReview(); if (r.error || S.review.open !== designSig() || r.diffs.some((d) => !S.review.picks[d.id])) return false;
+  const yes = r.diffs.filter((d) => S.review.picks[d.id] === "yes"), no = r.diffs.filter((d) => S.review.picks[d.id] === "no");
+  S.review.skipped = no.map(diffTitle); S.review.open = "";
+  if (!yes.length) { save(); return true; }
+  const b = { s2: S.steps.s2.paste, s3: S.steps.s3.paste, batch: S.batch.paste, ign2: S.steps.s2.ignored, ign3: S.steps.s3.ignored }, m = mergeReview(yes);
   setDesign(m.s2, m.s3);
-  S.review.before = b; S.review.fix = fix; S.review.names = m.names; S.review.sig = designSig(); save();
-  return { ok: true };
+  S.review.before = b; S.review.names = yes.map(diffTitle); S.review.fix = [...new Set(yes.flatMap((d) => d.reasons.map(reasonText)))]; S.review.sig = designSig(); save();
+  return true;
 }
 function undoReview() {
   const b = S.review.before; if (!b) return;
   const s2 = parseJson(b.s2).obj, s3 = parseJson(b.s3).obj; if (!s2 || !s3) return;
   setDesign(s2, s3, b.batch);
   S.steps.s2.paste = b.s2; S.steps.s3.paste = b.s3; S.steps.s2.ignored = b.ign2; S.steps.s3.ignored = b.ign3;
-  S.review.before = null; S.review.fix = []; S.review.names = []; S.review.sig = ""; save();
+  S.review.before = null; S.review.fix = []; S.review.names = []; S.review.skipped = []; S.review.sig = ""; save();
+}
+// 差分を1件ずつ見せて、採用か見送りかを決めてもらう
+function renderPicks(c, r) {
+  const P = S.review.picks, rows = [], top = () => { go("result"); const b = $("review"); if (b) b.scrollIntoView({ block: "start" }); };
+  c.appendChild(el("p", { text: "AIの直しは " + r.diffs.length + " 件です。1件ずつ「採用」か「見送り」を選んでください。反映するまで、設計は元のままです。" }));
+  c.appendChild(el("p", { class: "hint", text: "元は正しかった所が変わっていないか、要件にない決まりが足されていないかを見てください。" }));
+  if (r.loose.length) c.appendChild(el("details", { class: "howto" }, [el("summary", { text: "どの差分のことか分からない理由（" + r.loose.length + " 件）" }), el("ul", null, r.loose.map((x) => el("li", { text: reasonText(x) })))]));
+  const count = el("p", { class: "msg", id: "rv-count", role: "status" }), done = el("button", { class: "btn", type: "button", id: "rv-done", onclick: () => { if (applyReview()) top(); } });
+  const update = () => {
+    const n = (v) => r.diffs.filter((d) => P[d.id] === v).length, y = n("yes"), x = n("no"), left = r.diffs.length - y - x;
+    count.textContent = "採用 " + y + " 件・見送り " + x + " 件・まだ決めていない " + left + " 件";
+    done.disabled = left > 0; done.textContent = left ? "全部決めると反映できます" : y ? "採用した " + y + " 件を反映する" : "全部見送って、元の設計のままにする";
+    for (const w of rows) w();
+  };
+  const set = (d, v) => { if (P[d.id] === v) delete P[d.id]; else P[d.id] = v; save(); update(); };
+  const rest = (v) => { for (const d of r.diffs) if (!P[d.id]) P[d.id] = v; save(); update(); };
+  r.diffs.forEach((d, i) => {
+    const yes = el("button", { class: "btn sub small", type: "button", text: "採用", "aria-label": "採用：" + diffTitle(d), onclick: () => set(d, "yes") }), no = el("button", { class: "btn sub small", type: "button", text: "見送り", "aria-label": "見送り：" + diffTitle(d), onclick: () => set(d, "no") });
+    const warn = el("p", { class: "stale", hidden: true }), box = el("div", { class: "rvdiff" }, [el("strong", { text: (i + 1) + ". " + diffTitle(d) })]);
+    if (d.reasons.length) box.appendChild(el("ul", { class: "rvwhy" }, d.reasons.map((x) => el("li", null, [el("b", { text: x.req || "要件番号の記載なし" }), " " + (x.req && x.why.startsWith(x.req) ? x.why.slice(x.req.length).replace(/^[：:\s]+/, "") : x.why)]))));
+    else box.appendChild(el("p", { class: "msg warn", text: "直した理由と要件番号が、AIの答えに書かれていません。中身を見て決めてください。" }));
+    box.appendChild(el("details", { class: "howto", open: true }, [el("summary", { text: "変わる所" }), el("div", { class: "rvchg" }, fieldChanges(d).map((f) => el("div", null, [el("span", { class: "hint", text: f.label })].concat(f.minus.map((t) => el("div", { class: "rvminus", text: "－ " + t })), f.plus.map((t) => el("div", { class: "rvplus", text: "＋ " + t }))))))]));
+    box.appendChild(warn); box.appendChild(el("div", { class: "row" }, [yes, no]));
+    // 同じ理由で直した差分の、片方だけを採用したときの注意
+    const mates = r.diffs.filter((o) => o !== d && o.reasons.some((x) => d.reasons.includes(x)));
+    rows.push(() => {
+      const v = P[d.id]; yes.setAttribute("aria-pressed", v === "yes"); no.setAttribute("aria-pressed", v === "no"); box.dataset.pick = v || "";
+      const cut = v === "yes" ? mates.filter((o) => P[o.id] === "no") : [];
+      warn.hidden = !cut.length; warn.textContent = cut.length ? "同じ理由の「" + cut.map((o) => REVIEW_LABEL[o.k] + "：" + o.name).join("」「") + "」は見送りです。片方だけだと、つじつまが合わなくなることがあります。" : "";
+    });
+    c.appendChild(box);
+  });
+  c.appendChild(count);
+  c.appendChild(el("div", { class: "row" }, [el("button", { class: "btn sub small", type: "button", id: "rv-allyes", text: "残りを全部採用にする", onclick: () => rest("yes") }), el("button", { class: "btn sub small", type: "button", id: "rv-allno", text: "残りを全部見送りにする", onclick: () => rest("no") })]));
+  c.appendChild(el("div", { class: "row" }, [done, el("button", { class: "btn sub small", type: "button", id: "rv-back", text: "答えを貼り直す", onclick: () => { S.review.open = ""; save(); top(); } })]));
+  update(); return c;
 }
 function renderReview() {
   const c = el("div", { class: "card", id: "review" });
   c.appendChild(el("h3", { text: "設計を点検して直す（任意）", style: "margin-top:0" }));
   const on = !!S.review.before && S.review.sig === designSig();
   if (on) {
-    c.appendChild(el("p", { class: "msg ok", text: "点検の結果を反映しました（" + S.review.names.length + " か所）。下の図のプロンプトと各工程のまとめも、直した設計になっています。" }));
+    c.appendChild(el("p", { class: "msg ok", text: "採用した " + S.review.names.length + " 件を反映しました。下の図のプロンプトと各工程のまとめも、直した設計になっています。" }));
     const bad = ["s2", "s3"].flatMap((id) => check(id, S.steps[id].data)).filter((x) => x.level === "error");
     if (bad.length) { c.appendChild(el("p", { class: "msg err", text: "直した設計に、機械チェックの問題が " + bad.length + " 件あります。気になるときは点検前に戻せます。" })); c.appendChild(el("ul", { class: "issues" }, bad.map((x) => el("li", { class: "error", text: x.msg })))); }
-    if (S.review.fix.length) { c.appendChild(el("strong", { text: "AIが直した所" })); c.appendChild(el("ul", null, S.review.fix.map((t) => el("li", { text: t })))); }
-    c.appendChild(el("details", { class: "howto" }, [el("summary", { text: "差し替えた要素を見る" }), el("ul", null, S.review.names.map((t) => el("li", { text: t })))]));
-    c.appendChild(el("p", { class: "hint", text: "元は正しかった所が変わっていないか、要件にない決まりが足されていないかに、目を通してください。" }));
+    if (S.review.fix.length) { c.appendChild(el("strong", { text: "直した理由" })); c.appendChild(el("ul", null, S.review.fix.map((t) => el("li", { text: t })))); }
+    c.appendChild(el("details", { class: "howto" }, [el("summary", { text: "採用した差分（" + S.review.names.length + " 件）" }), el("ul", null, S.review.names.map((t) => el("li", { text: t })))]));
+    if (S.review.skipped.length) c.appendChild(el("details", { class: "howto" }, [el("summary", { text: "見送った差分（" + S.review.skipped.length + " 件）" }), el("ul", null, S.review.skipped.map((t) => el("li", { text: t })))]));
     c.appendChild(el("div", { class: "row" }, [el("button", { class: "btn sub", type: "button", id: "rv-undo", text: "点検前に戻す", onclick: () => { undoReview(); go("result"); } })]));
     return c;
   }
-  c.appendChild(el("p", { class: "hint", text: "できた設計をAIにもう一度見直させると、要件の抜けや設計の間違いが減ることがあります。直した所だけが返ってきます。全部の間違いがなくなるわけではありません。" }));
+  c.appendChild(el("p", { class: "hint", text: "できた設計をAIにもう一度見直させると、要件の抜けや設計の間違いが減ることがあります。直した所だけが返ってくるので、1件ずつ採用か見送りかを選べます。全部の間違いがなくなるわけではありません。" }));
+  if (S.review.open && S.review.open === designSig()) { const r = readReview(); if (r.diffs && r.diffs.length) return renderPicks(c, r); }
   const prompt = buildReviewPrompt(), m1 = el("div", { class: "msg" }), m2 = el("div", { class: "msg", id: "rv-msg" }), again = el("div");
   const ta = el("textarea", { class: "prompt", readonly: true, "aria-label": "点検のプロンプト", id: "rv-prompt" }); ta.value = prompt;
   const pa = el("textarea", { class: "paste", "aria-label": "点検の結果", id: "rv-paste", placeholder: "AIチャットが返した JSON をそのまま貼ってください" }); pa.value = S.review.paste;
-  pa.addEventListener("input", () => { S.review.paste = pa.value; save(); });
+  const put = (t) => { if (t !== S.review.paste) S.review.picks = {}; S.review.paste = t; save(); };
+  pa.addEventListener("input", () => put(pa.value));
+  if (S.review.skipped.length) m2.textContent = "前の答えの差分は、全部見送りました。設計は元のままです。";
   const run = () => {
-    again.textContent = ""; const r = applyReview();
+    again.textContent = ""; S.review.skipped = []; const r = openReview();
     if (r.ok) { go("result"); const box = $("review"); if (box) box.scrollIntoView({ block: "start" }); return; }
     if (r.none) { m2.textContent = "直す所はありませんでした。設計はそのままです。"; m2.className = "msg ok"; return; }
     m2.textContent = r.error; m2.className = "msg err";
@@ -2617,9 +2721,9 @@ function renderReview() {
   c.appendChild(el("details", { class: "howto", id: "rv-body", open: !!S.review.paste.trim() }, [el("summary", { text: "点検のプロンプトを開く" }),
     el("strong", { text: "① プロンプトをコピーして、AIチャットの新しい会話に貼る" }), ta,
     el("div", { class: "row" }, [el("button", { class: "btn", type: "button", text: "点検のプロンプトをコピー", onclick: () => copyText(prompt, m1) }), el("span", { class: "hint", text: prompt.length.toLocaleString() + " 字" })]), m1,
-    el("strong", { text: "② 答えを貼り戻して、反映する" }),
-    el("div", { class: "row" }, [el("button", { class: "btn sub", type: "button", text: "AIの結果を貼り付ける", onclick: () => clipboardInto(pa, m2, (t) => { S.review.paste = t; save(); }) }), el("span", { class: "hint", text: "AIチャットの答えをコピーしてから押してください" })]), pa,
-    el("div", { class: "row" }, [el("button", { class: "btn", type: "button", id: "rv-apply", text: "点検の結果を反映する", onclick: run })]), m2, again]));
+    el("strong", { text: "② 答えを貼り戻して、差分を1件ずつ選ぶ" }),
+    el("div", { class: "row" }, [el("button", { class: "btn sub", type: "button", text: "AIの結果を貼り付ける", onclick: () => clipboardInto(pa, m2, put) }), el("span", { class: "hint", text: "AIチャットの答えをコピーしてから押してください" })]), pa,
+    el("div", { class: "row" }, [el("button", { class: "btn", type: "button", id: "rv-apply", text: "差分を見る", onclick: run })]), m2, again]));
   return c;
 }
 function renderResult() {
